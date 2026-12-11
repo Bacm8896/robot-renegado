@@ -19,7 +19,7 @@ from src.entities.drones import AuraDrone
 from src.entities.enemy_base import EnemyBase, base_positions, bases_for_alert
 from src.entities.core_item import CoreItem
 from src.entities.enemy import Enemy, roll_core_drop, roll_drop
-from src.entities.building import BUILD_MENU, create_building
+from src.entities.building import BUILD_MENU, Building, create_building
 from src.entities.foundry import build_foundry
 from src.entities.power import PowerGrid
 from src.entities.projectile import Projectile
@@ -467,6 +467,12 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         self.fail_reason = ""
         self.campaign_failed = False
         self.reward_popup = None       # cartel del reward recién obtenido
+        self.boon_offer = None         # premio a elegir tras destruir una base: {"ids": [...], "timer": s}
+        self.boon_energy = 0           # energía extra del premio «Red sobrecargada»
+        self.boon_rects = []
+        Building.damage_boost = 0.0    # las ventajas del mapa anterior no viajan
+        self.forja_said = set()        # frases únicas de FORJA ya dichas en este mapa
+        self.forja_cd = 0.0            # enfriamiento de la burla por carroñeros
         self.upgrade_manager = UpgradeManager(self.res)     # vista del árbol del Operador y de los rewards
         self.show_tree = False                              # T: árbol del Operador a pantalla
         self.pending_scavs = []       # [segundos, scrap]
@@ -573,6 +579,9 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
             self.ally.say(f"¡Un carroñero escapó con {drone.cores_value} núcleo(s) de plasma!", 4)
         if drone.scrap_value:
             self.ally.say(f"Un carroñero escapó con {drone.scrap_value} de metal hacia la Fundición.", 4)
+            if getattr(self, "forja_cd", 0.0) <= 0:
+                self.forja("scrap_escape")
+                self.forja_cd = U.FORJA_SCRAP_COOLDOWN
         for up in upgrades:
             self.ally.say("¡La Fundición forja un Ariete blindado!" if up == "ram"
                           else "¡La Fundición acelera el asedio!", 5)
@@ -789,6 +798,112 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         idx = getattr(base, "index", None)
         if idx is not None and idx < len(rewards):
             self._apply_reward(rewards[idx])
+        if left or (self.foundry_core is not None and self.foundry_core.alive()):
+            self.forja("base_lost")
+            self.offer_boons()                            # quedan objetivos: premio a elegir para el resto del mapa
+
+    # --- FORJA, la IA de la Fundición, y los recuerdos de AURA ---
+    def forja(self, key):
+        """FORJA habla por la consola. Las frases únicas (first_wave, core_low) solo una vez por mapa; las listas, al azar."""
+        said = self.__dict__.setdefault("forja_said", set())
+        line = U.FORJA_LINES[key]
+        if isinstance(line, str):
+            if key in said:
+                return None
+            said.add(key)
+        else:
+            line = random.choice(line)
+        self.dialogue.say("FORJA", line, 5)
+        return line
+
+    def tell_aura_memories(self):
+        """AURA cuenta los recuerdos que le devuelven las piezas del chasis recién instaladas."""
+        for line in self.res.take_aura_memories():
+            self.ally.say(line, 7, sender="AURA")
+
+    # --- premio a elegir (UNITS.BASE_BOONS) ---
+    def offer_boons(self, ids=None):
+        """Ofrece BOON_CHOICES ventajas al azar (o `ids`). La partida se congela hasta elegir (1-3 o clic)."""
+        ids = list(ids) if ids is not None else random.sample(list(U.BASE_BOONS), U.BOON_CHOICES)
+        self.boon_offer = {"ids": ids, "timer": U.BOON_AUTO_PICK}
+        self.boon_rects = []
+        audio.play("build_mode")
+
+    def take_boon(self, index):
+        """Aplica la ventaja nº `index` de la oferta y cierra el panel. Devuelve su id."""
+        offer, self.boon_offer = self.boon_offer, None
+        if offer is None:
+            return None
+        bid = offer["ids"][index]
+        spec, res = U.BASE_BOONS[bid], self.res
+        if "scrap" in spec:
+            res.add_metal(spec["scrap"])
+        if bid == "reparacion":
+            for s in self.world.structures:
+                if s.alive() and not getattr(s, "breaking", False):
+                    s.hp = s.max_hp
+        if "drone" in spec:
+            dtype, n = spec["drone"], spec["count"]
+            for _ in range(n):
+                facs = [f for f in self.factories if f.can_queue(dtype)[0]]
+                if facs:
+                    min(facs, key=lambda f: (f.load(), f.build_order)).production_queue.append(dtype)
+                else:
+                    res.add_metal(U.DRONE_TYPES[dtype]["cost"])
+        if "energy" in spec:
+            self.boon_energy += spec["energy"]
+            self._sync_energy()
+        if "turret_damage" in spec:
+            Building.damage_boost += spec["turret_damage"]
+        self.ally.say(f"Premio elegido: {spec['name']}. {spec['description']}.", 5, sender="SISTEMA")
+        audio.play("build_mode_off")
+        return bid
+
+    def _boon_event(self, event):
+        """Teclas 1-3 o clic sobre una tarjeta mientras se elige el premio. Devuelve True (se traga el resto de eventos)."""
+        n = len(self.boon_offer["ids"])
+        if event.type == pygame.KEYDOWN:
+            keys = (pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4)[:n]
+            pads = (pygame.K_KP1, pygame.K_KP2, pygame.K_KP3, pygame.K_KP4)[:n]
+            if event.key in keys:
+                self.take_boon(keys.index(event.key))
+            elif event.key in pads:
+                self.take_boon(pads.index(event.key))
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for i, rect in enumerate(self.boon_rects):
+                if rect.collidepoint(event.pos):
+                    self.take_boon(i)
+                    break
+        return True
+
+    def draw_boon_offer(self, screen):
+        """Tres tarjetas en el centro de la pantalla: nombre, efecto y tecla; abajo, la cuenta atrás."""
+        offer = getattr(self, "boon_offer", None)
+        if not offer:
+            return
+        hud = self.game.hud
+        shade = pygame.Surface((C.WINDOW_WIDTH, C.WINDOW_HEIGHT), pygame.SRCALPHA)
+        shade.fill((0, 0, 0, 150))
+        screen.blit(shade, (0, 0))
+        cx, cy = C.WINDOW_WIDTH // 2, C.WINDOW_HEIGHT // 2
+        hud.text(screen, "BASE DESTRUIDA · ELIGE UN PREMIO", (cx, cy - 130), "l", C.YELLOW, center=True)
+        w_, h_, gap = 300, 150, 24
+        ids = offer["ids"]
+        x0 = cx - (len(ids) * w_ + (len(ids) - 1) * gap) // 2
+        mouse = pygame.mouse.get_pos()
+        self.boon_rects = []
+        for i, bid in enumerate(ids):
+            spec = U.BASE_BOONS[bid]
+            r = pygame.Rect(x0 + i * (w_ + gap), cy - 80, w_, h_)
+            self.boon_rects.append(r)
+            hot = r.collidepoint(mouse)
+            hud.panel(screen, r, C.YELLOW if hot else C.CYAN)
+            hud.text(screen, f"[{i + 1}]", (r.x + 14, r.y + 12), "m", C.YELLOW)
+            hud.text(screen, _clip(spec["name"], 22), (r.x + 60, r.y + 12), "m", C.WHITE)
+            for j, line in enumerate(wrap_px(hud, spec["description"], w_ - 28)[:3]):
+                hud.text(screen, line, (r.x + 14, r.y + 56 + j * 24), "s", (190, 225, 235))
+        hud.text(screen, f"Teclas 1-{len(ids)} o clic · elección automática en {max(0, offer['timer']):.0f} s",
+                 (cx, cy + 92), "s", C.DARK_GRAY, center=True)
 
     def _apply_reward(self, reward):
         """Reward de la base destruida (UNITS.REWARD_DEFINITIONS): lo registra en el tracker permanente, aplica su efecto
@@ -818,6 +933,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         self.upgrade_manager.on_reward_unlocked(reward_id)          # el nodo del reward figura en el árbol
         if spec["type"] == "aura_part":
             res.chassis_found += 1                        # se instala en la Base Central
+            self.tell_aura_memories()
         elif spec["type"] == "player_upgrade" and hasattr(self.player, "refresh_rewards"):
             self.player.refresh_rewards(res)                 # (en modo Comandante se aplica al volver a pilotar)
         elif spec["type"] == "drone_upgrade":
@@ -988,12 +1104,15 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
                 else:
                     self.res.chassis_found += 1
                     self.ally.say("Componente del chasis de AURA recuperado: se instala en la Base Central.", 5)
+                    self.tell_aura_memories()
 
     def handle_event(self, event):
         if self.dialogue.blocking_active:                  # diálogo narrativo: solo avanza (ESPACIO/ENTER/E/clic)
             if ((event.type == pygame.KEYDOWN and event.key in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_e))
                     or (event.type == pygame.MOUSEBUTTONDOWN and event.button == 1)):
                 self.dialogue.advance()
+            return
+        if getattr(self, "boon_offer", None) is not None and self._boon_event(event):   # eligiendo premio
             return
         if self.tactical_camera_event(event, (self.map_w, self.map_h)):   # clic central arrastrado (pausa)
             return
@@ -1052,6 +1171,17 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
             return
         if self.dialogue.blocking_active:                  # historia en pantalla: enemigos, proyectiles y timers congelados
             return
+        self.forja_cd = max(0.0, self.forja_cd - dt)
+        if (self.core.alive() and self.core.hp < self.core.max_hp * 0.5
+                and "core_low" not in self.forja_said):
+            self.forja("core_low")                         # el reactor del jugador por debajo de la mitad (una vez)
+        if self.boon_offer is not None and self.check_victory_condition():
+            self.boon_offer = None                         # ya no quedan objetivos: el premio no serviría de nada
+        if self.boon_offer is not None:                    # eligiendo el premio de la base: todo congelado
+            self.boon_offer["timer"] -= dt
+            if self.boon_offer["timer"] <= 0:
+                self.take_boon(0)
+            return
         keys = pygame.key.get_pressed()
         mouse = pygame.mouse.get_pressed()
         mouse_pos = self.camera.to_world(pygame.mouse.get_pos())
@@ -1076,6 +1206,10 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
                     self._deploy_aura()
                     self.game.machine.transition(GameState.ACT_2_PLAY)
                 self.ally.say(f"Oleada {n} de {self.wave.total_waves} en camino.", 4)
+                if n == 1:
+                    self.forja("first_wave")
+                elif self.wave.wave_kind == "big":
+                    self.forja("big_wave")
             elif name == "prep_end":
                 self.ally.say("Fin de la preparación: los precios vuelven a la normalidad.", 4)
             elif name == "wave_clear" and n < self.wave.total_waves:
@@ -1204,6 +1338,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         return lines
 
     def _finish(self):
+        Building.damage_boost = 0.0                        # las ventajas del premio duran solo este mapa
         if not self.scenario.classic:                      # CampaignRun: una victoria registra el mapa y guarda base y drones
             self.res.campaign_run.on_map_complete(self.victory, self, self.res)
         if self.victory:
@@ -1235,6 +1370,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
                                 BUILD_MENU, self._cost, self.dialogue, extras)
         self.hints.draw(screen, self.game.hud, cam)
         self.draw_reward_popup(screen)
+        self.draw_boon_offer(screen)
         if self.show_tree:
             self.game.hud.operator_tree.draw(self.game.hud, screen, self.upgrade_manager)
         self.draw_structure_menu(screen)
@@ -1381,6 +1517,7 @@ class Game:
         self.machine.start()
 
     def new_campaign(self):
+        Building.damage_boost = 0.0                        # ningún premio de mapa sobrevive a una campaña nueva
         self.resources.reset()
         self.hints.reset()
         self.report = []

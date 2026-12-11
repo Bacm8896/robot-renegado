@@ -6851,6 +6851,8 @@ m_b, c_b = game.resources.metal, game.resources.cores
 raze(base)
 assert base.destroyed and not base.alive_buildings() and not a2.bases_left()
 assert game.resources.metal == m_b + 100 and game.resources.cores == c_b + 1
+assert a2.boon_offer is not None                       # queda la Fundición: premio a elegir (se prueba en la campaña)
+a2.boon_offer = None
 # varias bases: escalable y en posiciones distintas
 extra = a2.spawn_enemy_bases(2, "medium")
 assert len(a2.enemy_bases) == 3 and all(b_.difficulty == "medium" for b_ in extra)
@@ -6890,7 +6892,7 @@ assert [CM[k]["difficulty"] for k in CM] == ["easy", "medium", "hard"]
 assert [CM[k]["map_size"] for k in CM] == [(2000, 1500), (2250, 1750), (2500, 2000)]            # mapas ampliados un 25%
 assert [CM[k]["enemy_bases"] for k in CM] == [1, 2, 3]
 assert all(len(CM[k]["enemy_spawn_positions"]) == CM[k]["enemy_bases"] == len(CM[k]["rewards"]) or k == "map_3_siege" for k in CM)
-assert [CM[k]["total_duration"] for k in CM] == [600, 900, 1200] and all(CM[k]["break_time"] == 30 for k in CM)
+assert [CM[k]["total_duration"] for k in CM] == [600, 900, 1200] and all(CM[k]["break_time"] == 20 for k in CM)
 assert CM["map_3_siege"]["foundry"] and not CM["map_1_infiltration"].get("foundry")
 for k in CM:                                                       # cada mapa tiene plan de oleadas y todo dentro del mapa
     sc_ = Scenario(k)
@@ -6900,6 +6902,10 @@ assert Scenario(None).classic and Scenario("nope").classic and Scenario(None).si
 assert [sum(1 for lab, _, _ in Scenario("map_1_infiltration").plan if lab == "big")] == [1]      # 1ª vuelta: 5 pequeñas + 1 grande
 assert len(Scenario("map_1_infiltration").plan[0][2]) == 1                       # mapa 1, oleada 1: 1 enemigo
 assert len(U.campaign_wave_entry(CM["map_3_siege"], 24)[2]) == 20                 # la 4ª grande: 20
+assert len(U.campaign_wave_entry(CM["map_3_siege"], 30)[2]) == 24                 # agotada la lista, +4 por vuelta
+assert len(U.campaign_wave_entry(CM["map_3_siege"], 300)[2]) == U.CAMPAIGN_WAVE_CAP  # nunca pasa del tope
+m1_ = [len(U.campaign_wave_entry(CM["map_1_infiltration"], n_)[2]) for n_ in range(1, 19)]
+assert m1_ == [1, 1, 2, 1, 2, 3, 3, 2, 2, 2, 3, 5, 3, 4, 4, 3, 3, 8], m1_          # mapa 1: las oleadas crecen por vuelta
 
 
 def campaign_menu(game, unlock=0, **res_changes):
@@ -6972,7 +6978,7 @@ a2 = campaign_act2(game, 0)
 assert a2.scenario.key == "map_1_infiltration" and (a2.map_w, a2.map_h) == (2000, 1500) and a2.CC_POS == Vector2(1000, 1125)
 assert a2.foundry_core is None and len(a2.enemy_bases) == 1 and a2.enemy_bases[0].difficulty == "easy"
 assert a2.enemy_bases[0].pos == Vector2(1000, 188) and a2.enemy_bases[0].base_id == "base_1a" and a2.enemy_bases[0].index == 0
-assert a2.wave.total_waves == 8 and a2.wave.endless and a2.wave.break_time == 30 and a2.wave.plan is a2.scenario.plan
+assert a2.wave.total_waves == 8 and a2.wave.endless and a2.wave.break_time == 20 and a2.wave.plan is a2.scenario.plan
 assert a2.game_map.rect.size == (2000, 1500) and a2.world.player is None
 assert a2.core.pos == Vector2(1000, 1125) and 590 < a2.campaign_time_left() <= 600
 assert len(a2.deposit_list) == 4 and a2.deposit_list[3].pos == a2.CC_POS + Vector2(460, -430)      # 3 de la base + 1 exterior
@@ -7024,9 +7030,60 @@ raze(a2.enemy_bases[0])
 assert r_.chassis_found == ch0 + 1 and r_.campaign_rewards == ["AURA_PART_2"]
 assert len(a2.scenario.base_zones(a2.enemy_bases)) == 1                           # la base caída ya no genera enemigos
 assert not a2.check_victory_condition()
+# premio a elegir: quedan objetivos, así que la partida se congela con 3 ventajas distintas
+assert a2.boon_offer is not None and len(set(a2.boon_offer["ids"])) == U.BOON_CHOICES
+assert set(a2.boon_offer["ids"]) <= set(U.BASE_BOONS)
+t_ = a2.wave.timer
+step(game, 30)
+assert a2.wave.timer == t_ and a2.boon_offer["timer"] < U.BOON_AUTO_PICK          # congelada; solo corre la cuenta atrás
+game.machine.draw(game.screen)
+assert len(a2.boon_rects) == U.BOON_CHOICES
+a2.offer_boons(["botin", "red", "municion"])
+press(game, pygame.K_9)                                                           # otras teclas: tragadas, sin efecto
+assert a2.boon_offer is not None
+cap_ = a2.energy_capacity()
+press(game, pygame.K_2)                                                           # 2 = Red sobrecargada
+assert a2.boon_offer is None and a2.boon_energy == 20 and a2.energy_capacity() == cap_ + 20
+a2.offer_boons(["municion", "botin", "red"])
+game.machine.draw(game.screen)
+game.machine.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=a2.boon_rects[0].center))
+assert a2.boon_offer is None and Building.damage_boost == 0.25                    # clic en la tarjeta: Munición
+a2.offer_boons(["escuadron", "botin", "red"])
+m_bn = r_.metal
+assert a2.take_boon(0) == "escuadron" and r_.metal == m_bn + 2 * U.DRONE_TYPES["attack"]["cost"]   # sin Fábrica: su valor
+a2.offer_boons(["reparacion", "botin", "red"])
+a2.core.hp = 1
+assert a2.take_boon(0) == "reparacion" and a2.core.hp == a2.core.max_hp
+a2.offer_boons(["botin", "red", "municion"])
+a2.boon_offer["timer"] = 0.01
+m_bn = r_.metal
+step(game, 2)                                                                     # sin elegir: se toma la primera
+assert a2.boon_offer is None and r_.metal == m_bn + U.BASE_BOONS["botin"]["scrap"]
+# FORJA, la IA de la Fundición, habla por la consola; cada pieza del chasis le devuelve un recuerdo a AURA
+from src.ui.dialogue_box import SENDER_COLORS as _SC, SENDER_ROLES as _SR
+assert _SC["FORJA"] == C.RED and _SR["FORJA"] == "IA de la Fundición Renegada"
+assert a2.forja("big_wave") in U.FORJA_LINES["big_wave"] and a2.dialogue.lines[-1].sender == "FORJA"
+a2.forja_said.discard("first_wave")
+assert a2.forja("first_wave") == U.FORJA_LINES["first_wave"] and a2.forja("first_wave") is None   # una vez por mapa
+a2.forja_said.discard("core_low")
+hp_ = a2.core.hp
+a2.core.hp = a2.core.max_hp * 0.4
+step(game, 1)
+assert "core_low" in a2.forja_said                                                # reactor por debajo de la mitad
+a2.core.hp = hp_
+assert len(U.AURA_MEMORIES) == C.CHASSIS_TOTAL_PARTS
+assert set(range(1, r_.chassis_found + 1)) <= r_.aura_memories                    # la pieza de esta base ya trajo recuerdo
+assert r_.take_aura_memories() == []                                              # nunca se repiten
+told_, ch_ = set(r_.aura_memories), r_.chassis_found
+r_.aura_memories, r_.chassis_found = set(), 2
+mem_ = r_.take_aura_memories()
+assert len(mem_) == 2 and mem_[0].startswith("Recuerdo recuperado 1/6:") and "Almacén 4" not in mem_[0]
+r_.aura_memories, r_.chassis_found = told_, ch_
+m_ = r_.metal - 100                                                               # descontar los premios ya cobrados
 step(game, 2)
 assert not a2.victory
 raze(a2.enemy_bases[1])
+assert a2.boon_offer is None                                                      # la última base no ofrece premio
 assert r_.campaign_rewards == ["AURA_PART_2", "PLAYER_UPGRADE_1"] and len(r_.op_nodes) == n_nodes
 assert r_.reward_tracker.is_unlocked("PLAYER_UPGRADE_1") and r_.reward_tracker.player_bonus("damage_reduction") == 0.2
 assert r_.metal == m_ + 200 and r_.cores == c_ + 2                                # recompensa de P3.A por cada base
@@ -7107,7 +7164,7 @@ from src.ui.hud import WaveDisplay
 cfg1, cfg2, cfg3 = CM["map_1_infiltration"], CM["map_2_push"], CM["map_3_siege"]
 assert U.CAMPAIGN_SPAWN_INTERVAL == 0.3
 gen = WaveGenerator(cfg1)
-assert gen.should_start_next_wave() and not gen.wave_active and gen.break_time == 30 and gen.spawn_interval == 0.3
+assert gen.should_start_next_wave() and not gen.wave_active and gen.break_time == 20 and gen.spawn_interval == 0.3
 gen.start_wave()                                                                   # pequeña: 1 enemigo
 assert gen.wave_active and not gen.wave_complete and len(gen.spawn_queue) == cfg1["wave_small_sizes"][0] and not gen.is_big_wave
 gen.start_wave()                                                                   # no empieza otra hasta completar la actual
@@ -7129,16 +7186,19 @@ for cfg_, sizes_small, sizes_big in ((cfg1, cfg1["wave_small_sizes"], cfg1["wave
                                      (cfg2, cfg2["wave_small_sizes"], cfg2["wave_big_sizes"]),
                                      (cfg3, cfg3["wave_small_sizes"], cfg3["wave_big_sizes"])):
     gen, seen, ks, kb = WaveGenerator(cfg_), [], 0, 0
+    g_s_, g_b_ = cfg_["wave_growth"]
     for n_ in range(1, 41):
         gen.start_wave()
         want_big = n_ % (cfg_["wave_big_interval"] + 1) == 0
         assert gen.is_big_wave == want_big, (n_, want_big)
         size_ = len(gen.spawn_queue)
+        lap_ = (n_ - 1) // (cfg_["wave_big_interval"] + 1)                          # vuelta: las oleadas crecen
         if want_big:
-            assert size_ == sizes_big[min(kb, len(sizes_big) - 1)]
+            assert size_ == min(sizes_big[min(kb, len(sizes_big) - 1)] + max(0, kb - (len(sizes_big) - 1)) * g_b_,
+                                U.CAMPAIGN_WAVE_CAP)
             kb += 1
         else:
-            assert size_ == sizes_small[ks % len(sizes_small)]
+            assert size_ == min(sizes_small[ks % len(sizes_small)] + lap_ * g_s_, U.CAMPAIGN_WAVE_CAP)
             ks += 1
         gen.spawn_queue.clear(); gen.wave_active = False; gen.wave_complete = True
     assert gen.current_wave_index == 40
@@ -7184,11 +7244,11 @@ for n_ in range(1, 8):
         step(game, 1)
         if wm.phase == "break":
             break
-    assert wm.phase == "break" and wm.timer == 30 - 10 / 60 * 0 or wm.timer > 29, wm.timer      # 30 s de descanso
-assert sizes_seen == [2, 2, 3, 2, 3, 5, 4]
+    assert wm.phase == "break" and wm.timer > 19, wm.timer                             # 20 s de descanso
+assert sizes_seen == [2, 2, 3, 2, 3, 5, 5]                                         # 2.ª vuelta: +1 por oleada pequeña
 assert wm.phase == "break" and wm.wave == 7
 assert a2.wave.phase != "assault"                                                   # más allá del plan sigue en bucle
-# el descanso cuenta 30 s reales y la siguiente oleada empieza sola
+# el descanso cuenta segundos reales y la siguiente oleada empieza sola
 t_break = wm.timer
 step(game, 60)
 assert abs((t_break - wm.timer) - 1.0) < 0.05
@@ -7819,6 +7879,7 @@ for e_ in list(w.enemies):
     e_.kill()
 combat.FX.blasts.clear()
 raze(base)
+a2.boon_offer = None                                   # (el premio a elegir congela la partida: aquí no se prueba)
 assert combat.FX.blasts and combat.FX.blasts[0][2] == U.ENEMY_BASES["evacuation"]["blast_radius"]
 evac = [e_ for e_ in w.enemies if e_.is_evacuation]
 assert sorted(e_.enemy_type for e_ in evac) == ["scout"] * 4 and len(evac) == len(w.enemies)

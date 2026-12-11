@@ -14,9 +14,9 @@ import config as C
 from src.core.asset_manager import assets as default_assets
 from src.core.audio_manager import audio
 
-SENDER_COLORS = {"AURA": C.CYAN, "VULCANO": C.ORANGE, "SISTEMA": C.GREEN, "OPERADOR": C.GREEN}
+SENDER_COLORS = {"AURA": C.CYAN, "VULCANO": C.ORANGE, "SISTEMA": C.GREEN, "OPERADOR": C.GREEN, "FORJA": C.RED}
 SENDER_ROLES = {"AURA": "IA · copiloto neuronal", "VULCANO": "IA de mantenimiento",
-                "SISTEMA": "Sistema táctico", "OPERADOR": "Operador"}
+                "SISTEMA": "Sistema táctico", "OPERADOR": "Operador", "FORJA": "IA de la Fundición Renegada"}
 
 
 def _dim(color, f):
