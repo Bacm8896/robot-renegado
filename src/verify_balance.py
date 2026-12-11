@@ -117,15 +117,19 @@ GAME_BIBLE = {
     "campaign_maps": {
         "map_1_infiltration": {"difficulty": "easy", "map_size": (2000, 1500), "player_base": (1000, 1125), "bases": 1,
                                "small": [1, 1, 2, 1, 2, 2, 1], "big": [3, 5, 8], "total": 600,
-                               "rewards": ["AURA_PART_1"]},
+                               "rewards": ["AURA_PART_1"], "growth": (1, 2)},
         "map_2_push": {"difficulty": "medium", "map_size": (2250, 1750), "player_base": (1125, 1375), "bases": 2,
                        "small": [2, 2, 3, 2, 3, 4, 3, 4], "big": [5, 8, 12], "total": 900,
-                       "rewards": ["AURA_PART_2", "PLAYER_UPGRADE_1"]},
+                       "rewards": ["AURA_PART_2", "PLAYER_UPGRADE_1"], "growth": (1, 3)},
         "map_3_siege": {"difficulty": "hard", "map_size": (2500, 2000), "player_base": (525, 1250), "bases": 3,
                         "small": [3, 3, 4, 4, 5, 6, 6, 7], "big": [8, 12, 15, 20], "total": 1200,
-                        "rewards": ["AURA_PART_3", "PLAYER_UPGRADE_2", "DRONE_UPGRADE_ATTACK"]},
+                        "rewards": ["AURA_PART_3", "PLAYER_UPGRADE_2", "DRONE_UPGRADE_ATTACK"], "growth": (2, 4)},
     },
-    "campaign_break": 30,
+    "campaign_break": 20,                       # respiro entre oleadas (antes 30: el ritmo se caía)
+    "campaign_wave_cap": 30,
+    # Premio a elegir al destruir una base (derivado)
+    "boons": {"ids": ["botin", "reparacion", "escuadron", "red", "municion"], "choices": 3, "auto_pick": 15.0,
+              "scrap": 150, "energy": 20, "turret_damage": 0.25, "drones": ("attack", 2)},
     # Prioridad 5 + Bloque 3.A
     "p5": {"regen_rate": 3, "gate": {"open_range": 70, "auto_close_delay": 2.0},
            "final_horde": {"scout": 8, "soldier": 3}, "overload_line_at": 5.0},
@@ -556,21 +560,36 @@ def verify():
             if rw["id"] not in U.REWARD_DEFINITIONS:
                 problems.append(f"CAMPAIGN_MAPS[{key}]: premio {rw['id']} sin definición en REWARD_DEFINITIONS")
         _cmp(problems, f"CAMPAIGN_MAPS[{key}].wave_big_interval", cfg["wave_big_interval"], B["campaign_big_interval"])
-        # Stronghold Loop: tras cada N pequeñas una grande; tamaños en bucle y la grande repite la última
+        # Stronghold Loop: tras cada N pequeñas una grande; tamaños en bucle que crecen por vuelta (wave_growth)
+        _cmp(problems, f"CAMPAIGN_MAPS[{key}].wave_growth", tuple(cfg.get("wave_growth", (0, 0))), want["growth"])
+        g_s, g_b = want["growth"]
         n_small, n_big = len(want["small"]), len(want["big"])
         cycle = B["campaign_big_interval"] + 1
         for n in range(1, 4 * cycle * max(n_small, n_big)):
             kind, size, roster = U.campaign_wave_entry(cfg, n)
             c_, pos_ = divmod(n - 1, cycle)
             exp_kind = "big" if pos_ == cycle - 1 else "small"
-            exp_size = (want["big"][min(c_, n_big - 1)] if exp_kind == "big"
-                        else want["small"][(c_ * B["campaign_big_interval"] + pos_) % n_small])
+            exp_size = (want["big"][min(c_, n_big - 1)] + max(0, c_ - (n_big - 1)) * g_b if exp_kind == "big"
+                        else want["small"][(c_ * B["campaign_big_interval"] + pos_) % n_small] + c_ * g_s)
+            exp_size = min(exp_size, B["campaign_wave_cap"])
             if (kind, size) != (exp_kind, exp_size) or len(roster) != size or any(k not in U.ENEMIES for k in roster):
                 problems.append(f"campaign_wave_entry[{key}][{n}]: {kind}/{size} en vez de {exp_kind}/{exp_size}")
                 break
         _cmp(problems, f"campaign_wave_plan[{key}] (primera vuelta)", len(U.campaign_wave_plan(cfg)), n_small + n_small // 5)
+        _cmp(problems, "UNITS.CAMPAIGN_WAVE_CAP", U.CAMPAIGN_WAVE_CAP, B["campaign_wave_cap"])
         _cmp(problems, f"CAMPAIGN_MAPS[{key}].spawn_interval", cfg.get("spawn_interval", U.CAMPAIGN_SPAWN_INTERVAL),
              B["campaign_spawn_interval"])
+    BB = B["boons"]                                                             # premio a elegir
+    _cmp(problems, "BASE_BOONS (ids)", list(U.BASE_BOONS), BB["ids"])
+    _cmp(problems, "BOON_CHOICES", U.BOON_CHOICES, BB["choices"])
+    _cmp(problems, "BOON_AUTO_PICK", U.BOON_AUTO_PICK, BB["auto_pick"])
+    _cmp(problems, "BASE_BOONS.botin.scrap", U.BASE_BOONS["botin"]["scrap"], BB["scrap"])
+    _cmp(problems, "BASE_BOONS.red.energy", U.BASE_BOONS["red"]["energy"], BB["energy"])
+    _cmp(problems, "BASE_BOONS.municion.turret_damage", U.BASE_BOONS["municion"]["turret_damage"], BB["turret_damage"])
+    _cmp(problems, "BASE_BOONS.escuadron", (U.BASE_BOONS["escuadron"]["drone"], U.BASE_BOONS["escuadron"]["count"]),
+         BB["drones"])
+    if U.BOON_CHOICES > len(U.BASE_BOONS):
+        problems.append("BOON_CHOICES mayor que el número de premios disponibles")
     from src.mechanics.rewards import RewardTracker
     P5 = B["p5"]                                                                # Prioridad 5 y Bloque 3.A
     _cmp(problems, "Reward de regeneración (PLAYER_UPGRADE_4)", U.REWARD_DEFINITIONS["PLAYER_UPGRADE_4"]["bonus"]["regen_rate"],
