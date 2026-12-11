@@ -391,6 +391,8 @@ class LevelScene(State):
                 self.res.chassis_found += parts
                 self.say("VULCANO" if self.res.vulcano_online else "SISTEMA",
                          "Componente del chasis de AURA recuperado: se instala en la Base Central.", 5)
+                for line in self.res.take_aura_memories():       # cada pieza le devuelve un recuerdo a AURA
+                    self.say("AURA", line, 7)
         for it in self.interactables:
             it.near = it.can_interact(self.player)
         self.camera.update(self.player.pos, self.level.size, dt)

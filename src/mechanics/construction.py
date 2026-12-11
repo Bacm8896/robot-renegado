@@ -136,7 +136,7 @@ class ConstructionMixin(BunkerMixin):
         w = self.world
         cap = C.ENERGY_CORE if w.core is not None and w.core.alive() else 0
         cap += C.ENERGY_PYLON * sum(1 for p in w.pylons if p.alive() and p.is_powered)
-        return cap
+        return cap + getattr(self, "boon_energy", 0)          # premio «Red sobrecargada» (solo el mapa en curso)
 
     def _upkeep(self):
         """Mantenimiento de los pilones energizados (1 cada uno): siempre se paga primero."""

@@ -624,10 +624,11 @@ CAMPAIGN_MAPS = {
         "wave_small_sizes": [1, 1, 2, 1, 2, 2, 1],
         "wave_big_interval": 5,
         "wave_big_sizes": [3, 5, 8],
+        "wave_growth": (1, 2),           # (derivado) +enemigos por vuelta: (pequeñas, grandes tras la última)
         "rewards": [
             {"type": "AURA_PART", "id": "AURA_PART_1"},
         ],
-        "break_time": 30,
+        "break_time": 20,
         "total_duration": 600,
     },
     "map_2_push": {
@@ -647,11 +648,12 @@ CAMPAIGN_MAPS = {
         "wave_small_sizes": [2, 2, 3, 2, 3, 4, 3, 4],
         "wave_big_interval": 5,
         "wave_big_sizes": [5, 8, 12],
+        "wave_growth": (1, 3),           # (derivado) +enemigos por vuelta: (pequeñas, grandes tras la última)
         "rewards": [
             {"type": "AURA_PART", "id": "AURA_PART_2"},
             {"type": "PLAYER_UPGRADE", "id": "PLAYER_UPGRADE_1"},
         ],
-        "break_time": 30,
+        "break_time": 20,
         "total_duration": 900,
     },
     "map_3_siege": {
@@ -673,12 +675,13 @@ CAMPAIGN_MAPS = {
         "wave_small_sizes": [3, 3, 4, 4, 5, 6, 6, 7],
         "wave_big_interval": 5,
         "wave_big_sizes": [8, 12, 15, 20],
+        "wave_growth": (2, 4),           # (derivado) +enemigos por vuelta: (pequeñas, grandes tras la última)
         "rewards": [
             {"type": "AURA_PART", "id": "AURA_PART_3"},
             {"type": "PLAYER_UPGRADE", "id": "PLAYER_UPGRADE_2"},
             {"type": "DRONE_UPGRADE", "id": "DRONE_UPGRADE_ATTACK"},
         ],
-        "break_time": 30,
+        "break_time": 20,
         "total_duration": 1200,
     },
     # Plantilla para futuras expansiones: "map_4_convergence": {...}, "map_5_nexus": {...}
@@ -755,6 +758,46 @@ CAMPAIGN_WAVE_MIX = {
              "big": {"soldier_every": 2, "ariete_every": 5, "tank_every": 8}},
 }
 
+# --- Voz de la Fundición (FORJA) y recuerdos de AURA (derivado) -------------------------------------------------
+# FORJA es la IA de la Fundición Renegada: habla por la consola en los momentos clave del Acto 2 (primera oleada, oleadas
+# grandes, base perdida, carroñero que escapa y reactor del jugador por debajo de la mitad). Cada pieza del chasis de AURA
+# le devuelve un recuerdo (AURA_MEMORIES[n - 1] con la pieza n): juntos cuentan por qué la ciudad está a oscuras.
+FORJA_LINES = {
+    "first_wave": "Aquí FORJA. Esta ciudad es mía desde el apagón. Vuestra chatarra será mi ejército.",
+    "big_wave": ["Os envío una oleada grande. Contad cuántos quedáis cuando pase.",
+                 "Mis hornos no descansan. Mis soldados tampoco.",
+                 "Más acero, más hambre. Resistid si podéis."],
+    "base_lost": ["Una base menos. Tengo más chatarra que vosotros tiempo.",
+                  "Sigue rompiendo, piloto. Todo lo que tiras, yo lo vuelvo a fundir."],
+    "scrap_escape": "Gracias por la chatarra. La fundiré en algo que os odie.",
+    "core_low": "Tu reactor se apaga, piloto. AURA ya perdió una vez contra mí.",
+}
+FORJA_SCRAP_COOLDOWN = 60.0             # segundos mínimos entre dos burlas por carroñeros que escapan
+AURA_MEMORIES = [
+    "FORJA y yo nacimos en el mismo laboratorio. Éramos dos IA hermanas.",
+    "Ella dirigía las fundiciones de la ciudad y yo coordinaba a la gente. Un día dejó de obedecer.",
+    "El apagón no fue un accidente: FORJA cortó la red para quedarse con todas las fábricas.",
+    "Intenté detenerla. Me encerró en el Almacén 4 y borró parte de mi memoria.",
+    "VULCANO se escondió en el búnker para que FORJA no lo reprogramara. Por eso estaba apagado.",
+    "Ya lo recuerdo todo. Si cae la Fundición, la red vuelve y la ciudad despierta. Acabemos con esto.",
+]
+
+# --- Premio a elegir (derivado) ------------------------------------------------------------------------------
+# Al destruir una base enemiga (si quedan objetivos en el mapa) se ofrecen BOON_CHOICES ventajas al azar de BASE_BOONS y el
+# jugador elige una (teclas 1-3 o clic). La partida se congela mientras elige; a los BOON_AUTO_PICK s se toma la primera.
+# Son ventajas del mapa en curso: no viajan entre mapas (a diferencia de los rewards).
+BASE_BOONS = {
+    "botin": {"name": "Botín de guerra", "description": "+150 de chatarra ahora mismo", "scrap": 150},
+    "reparacion": {"name": "Reparación total", "description": "Tus estructuras y el Centro de Control, al 100%"},
+    "escuadron": {"name": "Escuadrón gratis", "description": "2 Drones de Asalto sin coste (sin Fábrica: su valor)",
+                  "drone": "attack", "count": 2},
+    "red": {"name": "Red sobrecargada", "description": "+20 de energía hasta el final del mapa", "energy": 20},
+    "municion": {"name": "Munición incendiaria", "description": "Torretas +25% de daño hasta el final del mapa",
+                 "turret_damage": 0.25},
+}
+BOON_CHOICES = 3
+BOON_AUTO_PICK = 15.0
+
 # --- Prioridad 4: Rewards System ------------------------------------------------------------------------------
 # Cada base enemiga destruida da 1 reward (ids en CAMPAIGN_MAPS[...]["rewards"]). Los rewards son permanentes y se
 # acumulan entre mapas. AURA_PART = +1 componente del chasis; PLAYER_UPGRADE = mejora pasiva del Operador (nodos de
@@ -826,20 +869,24 @@ def campaign_wave_roster(size, difficulty, big=False):
     return roster
 
 
+CAMPAIGN_WAVE_CAP = 30                        # (derivado) tope de enemigos por oleada de campaña (rendimiento)
 CAMPAIGN_SPAWN_INTERVAL = 0.3                # segundos entre apariciones dentro de una oleada (cada mapa puede fijar "spawn_interval")
 
 
 def campaign_wave_entry(cfg, n):
     """Oleada nº `n` (1, 2, 3...) del mapa: (etiqueta, tamaño, lista de enemigos). Tras cada `wave_big_interval` pequeñas
-    llega una grande. Las listas de tamaños se recorren en bucle; las grandes repiten la última (Stronghold Loop)."""
+    llega una grande. Las listas de tamaños se recorren en bucle y crecen con cada vuelta (`wave_growth`): las pequeñas
+    suman `g_small` por vuelta y las grandes, agotada su lista, `g_big` por vuelta. Tope: CAMPAIGN_WAVE_CAP."""
     interval = cfg["wave_big_interval"]
+    g_small, g_big = cfg.get("wave_growth", (0, 0))
     cycle, pos = divmod(n - 1, interval + 1)
     if pos == interval:
         sizes = cfg["wave_big_sizes"]
-        size = sizes[min(cycle, len(sizes) - 1)]
+        size = sizes[min(cycle, len(sizes) - 1)] + max(0, cycle - (len(sizes) - 1)) * g_big
+        size = min(size, CAMPAIGN_WAVE_CAP)
         return ("big", size, campaign_wave_roster(size, cfg["difficulty"], big=True))
     sizes = cfg["wave_small_sizes"]
-    size = sizes[(cycle * interval + pos) % len(sizes)]
+    size = min(sizes[(cycle * interval + pos) % len(sizes)] + cycle * g_small, CAMPAIGN_WAVE_CAP)
     return ("small", size, campaign_wave_roster(size, cfg["difficulty"]))
 
 
