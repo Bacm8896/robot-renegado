@@ -427,6 +427,7 @@ class ResourceManager:
         self.reset()
 
     def reset(self):
+        self.aura_memories = set()             # recuerdos de AURA ya contados (uno por pieza del chasis)
         self.campaign_run = CampaignRun()      # mapa en curso, mapas ganados, base/drones entre mapas y AURA (ver CampaignRun)
         self.metal = C.STARTING_METAL_ACT1     # Chatarra (⚙)
         self.cores = U.RESOURCES["cores"]["initial"]       # Núcleos de Plasma (🔷)
@@ -735,6 +736,17 @@ class ResourceManager:
         return True
 
     # --- economía: tres pools separados (cada gasto toca UNO solo, nunca dos) ---
+    def take_aura_memories(self):
+        """Recuerdos de AURA que desbloquean las piezas del chasis ya instaladas y aún no contadas (cada uno una vez)."""
+        told = self.__dict__.setdefault("aura_memories", set())
+        total = len(U.AURA_MEMORIES)
+        lines = []
+        for n in range(1, min(self.chassis_found, total) + 1):
+            if n not in told:
+                told.add(n)
+                lines.append(f"Recuerdo recuperado {n}/{total}: {U.AURA_MEMORIES[n - 1]}")
+        return lines
+
     def add_metal(self, amount):
         self.metal += int(amount)
 

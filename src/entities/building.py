@@ -71,6 +71,7 @@ class Building(GameSprite):
     # solo funcionan dentro del radio de un nodo energizado (el muro lo necesita únicamente al electrificarse)
     REQUIRES_POWER = TURRETS + ("extractor", "foco", "fabrica", "compuerta")
     repairable = True
+    damage_boost = 0.0                            # premio «Munición incendiaria»: +% de daño de las torretas (solo el mapa)
     _destroyed = False                            # True tras kill(): ya no recibe daño ni vuelve a avisar
     art_style = None                              # "reactor": núcleo rediseñado del 1.3 (solo cambia el dibujo)
 
@@ -385,11 +386,11 @@ class Building(GameSprite):
             return
         if kind == "tower":
             life = self.effective_range() * 1.25 / self.stats["bullet_speed"]
-            bullets_group.add(Projectile(self.pos, direction, self.damage, "tower",
+            bullets_group.add(Projectile(self.pos, direction, self.hit_damage, "tower",
                                          lifetime=life, speed=self.stats["bullet_speed"], armor_pierce=self.armor_pierce))
         elif kind == "balista":
             life = self.effective_range() * 1.25 / self.stats["bullet_speed"]
-            bullets_group.add(Projectile(self.pos, direction, self.damage, "balista", lifetime=life,
+            bullets_group.add(Projectile(self.pos, direction, self.hit_damage, "balista", lifetime=life,
                                          speed=self.stats["bullet_speed"], pierce=self.pierce, radius=6,
                                          splash=self.splash, splash_radius=self.splash_radius))
         elif kind == "tesla":
@@ -408,6 +409,11 @@ class Building(GameSprite):
             return 9 if e.is_frontal(e.pos - self.pos) else _BALISTA_RANK["ariete_flank"]
         return _BALISTA_RANK.get(kind, 3)
 
+    @property
+    def hit_damage(self):
+        """Daño real de cada impacto: el de la torreta más el bonus del mapa (premio «Munición incendiaria»)."""
+        return self.damage * (1 + Building.damage_boost)
+
     def _tesla_arc(self, primary, cands):
         """Arco que salta entre `jumps` enemigos cercanos: daño a cada uno y aturdimiento (-40% movimiento 0.3 s)."""
         chain, last = [primary], primary
@@ -422,7 +428,7 @@ class Building(GameSprite):
         origin = Vector2(self.pos)
         self.arcs = []
         for victim in chain:
-            victim.take_damage(self.damage, victim.pos - origin)
+            victim.take_damage(self.hit_damage, victim.pos - origin)
             if hasattr(victim, "apply_slow"):
                 victim.apply_slow(self.stun_time, self.stun_slow)
             self.arcs.append([tuple(origin), tuple(victim.pos), 0.18])
@@ -431,7 +437,7 @@ class Building(GameSprite):
 
     def _flame_tick(self, cands):
         """Daño continuo en un sector frente a la torreta (damage = daño por segundo)."""
-        tick = self.damage * self.fire_rate
+        tick = self.hit_damage * self.fire_rate
         face = Vector2(1, 0).rotate(self.angle)
         half = self.cone / 2
         self.flame = 0.18

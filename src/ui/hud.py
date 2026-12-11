@@ -641,7 +641,7 @@ class HUD:
         self.build_panel(surface, s.res, s.build_choice, s.build_menu, s._cost, shift=-60)
         self.text(surface, "WASD / bordes: cámara · clic izq. / arrastre: seleccionar drones · clic der.: mover / foco (sin selección: ataque global)",
                   (C.WINDOW_WIDTH // 2, C.WINDOW_HEIGHT - 102), "s", C.DARK_GRAY, center=True)
-        self.text(surface, "1-0 edificio · F1-F4 drones · clic der. sobre una obra: cancelar · ESPACIO pausa",
+        self.text(surface, "1-8 edificio · F1-F4 drones · clic der. sobre una obra: cancelar · ESPACIO pausa",
                   (C.WINDOW_WIDTH // 2, C.WINDOW_HEIGHT - 84), "s", C.DARK_GRAY, center=True)
         self.siege_banner(surface, s.phase_banner)
         self.minimap_act2(surface, (s.map_w, s.map_h), s.core.pos, s.core, None, s.world.structures,

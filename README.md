@@ -43,15 +43,47 @@ python main.py
 
 En Windows, doble clic en `Jugar.bat`.
 
+Los controles cambian según el modo de juego.
+
+**Acto 1 · pilotas el Operador**
+
 | Acción | Control |
 |---|---|
 | Mover | WASD |
 | Disparar / golpe | Clic izquierdo / clic derecho |
 | Dash | Shift |
 | Interactuar | E |
-| Modo construcción | Espacio, luego 1 pilón · 2 muro · 3 torreta |
+| Modo construcción (desde el 1.3) | Espacio, luego 1 pilón · 2 muro · 3 torreta |
 | Mejorar o vender | Clic derecho sobre la estructura |
 | Reparar | R + clic |
+
+**Acto 2 · modo Comandante (mapas de campaña y asedio)**
+
+| Acción | Control |
+|---|---|
+| Mover la cámara | WASD o flechas · arrastrar con clic central |
+| Pausa táctica | Espacio (se puede construir y dar órdenes en pausa) |
+| Construir | 1-8 elige el edificio, clic izquierdo lo coloca · Esc o Q cancela |
+| Fabricar drones | F1 explorador · F2 asalto · F3 bombardero · F4 soldado |
+| Seleccionar drones | Clic izquierdo o arrastrar una caja |
+| Ordenar / menú de estructura | Clic derecho |
+| Reparar | R + clic izquierdo |
+| Árbol de mejoras | T |
+| Saltar la preparación o el respiro entre oleadas | N |
+| Elegir premio al destruir una base | 1-3 o clic en la tarjeta |
+
+**Base Central · perspectiva de VULCANO**
+
+| Acción | Control |
+|---|---|
+| Desplegar a la siguiente misión | Espacio |
+| Construir | 1-8 elige el edificio, clic izquierdo lo coloca |
+| Mejorar muro bajo el cursor | E |
+| Reparar todo | F |
+| Instalar componente de AURA | C |
+| Cancelar una obra en cola | Clic derecho sobre ella |
+| Vender directamente | X + clic derecho |
+| Ver de nuevo el informe y la ayuda | H |
 
 ## Estructura
 
