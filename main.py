@@ -1365,7 +1365,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
                   "campaign_left": self.campaign_time_left(),
                   "structures": w.structures, "deposits": w.deposits, "drones": w.drones,
                   "enemies": list(w.enemies) + [s for s in w.scavengers if s.detected], "vulcano": self.vulcano is not None, "revealers": self.revealers(),
-                  "energy_warning": self.energy_warning > 0}
+                  "energy_warning": self.energy_warning > 0, "paused": self.paused}
         self.game.hud.draw_act2(screen, None, self.core, self.res, self.wave, self.build_choice,
                                 BUILD_MENU, self._cost, self.dialogue, extras)
         self.hints.draw(screen, self.game.hud, cam)
