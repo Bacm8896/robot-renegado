@@ -10,6 +10,7 @@ WINDOW_HEIGHT = 720
 FPS = 60
 TITLE = "Robot Renegado"
 HUD_FADE_HOLD = 7.0           # s que el reporte de VULCANO y las ayudas de la Base Central quedan visibles ([H] los recupera)
+HUD_HINT_HOLD = 12.0          # s que las líneas de controles de abajo quedan visibles al entrar en una escena (vuelven en pausa)
 HUD_FADE_TIME = 1.5           # s del desvanecimiento (también al cerrar o saltar la explicación del Mentor VULCANO)
 
 # --- Colores (paleta ciberpunk neon) -----------------------------------------

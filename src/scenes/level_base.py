@@ -451,7 +451,8 @@ class LevelScene(State):
                      "targets": self.radar_targets(), "player_screen": cam.to_screen(self.player.pos)}
         self.game.hud.draw_level(screen, self.player, self.res, self.SUB_ACT.value, self.objective(),
                                  self.dialogue, radar=radar, checklist=self.checklist(),
-                                 banner=self.banner(), build=self.build_info(), level_hint=self.HINT)
+                                 banner=self.banner(), build=self.build_info(), level_hint=self.HINT,
+                                 hint_show=self.paused)
         self.hints.draw(screen, self.game.hud, cam)
         self.draw_top(screen)
         if self.paused:
