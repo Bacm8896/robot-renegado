@@ -876,34 +876,107 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
                     break
         return True
 
+    BOON_LOOK = {"botin": C.YELLOW, "reparacion": C.GREEN, "escuadron": C.CYAN, "red": (255, 220, 60),
+                 "municion": C.ORANGE}                      # color de cada premio en su tarjeta
+
+    def boon_context(self, bid):
+        """Una línea con lo que el premio cambia AHORA en tu partida (para elegir con datos, no a ciegas)."""
+        res, spec = self.res, U.BASE_BOONS[bid]
+        if "scrap" in spec:
+            return f"Chatarra: {res.metal} -> {res.metal + spec['scrap']}"
+        if bid == "reparacion":
+            hurt = sum(1 for s in self.world.structures if s.alive() and s.hp < s.max_hp)
+            return f"Estructuras dañadas: {hurt}" if hurt else "Ahora no tienes nada dañado"
+        if "drone" in spec:
+            facs = [f for f in self.factories if f.can_queue(spec["drone"])[0]]
+            if facs:
+                return f"Salen de tu Fábrica ({len(facs)} en pie)"
+            return f"Sin Fábrica: +{U.DRONE_TYPES[spec['drone']]['cost'] * spec['count']} chatarra"
+        if "energy" in spec:
+            cap, used = self.energy_capacity(), self.energy_used()
+            return f"Energía: {used}/{cap} -> {used}/{cap + spec['energy']}"
+        if "turret_damage" in spec:
+            n = sum(1 for s in self.world.structures if s.alive() and getattr(s, "damage", 0) > 0)
+            return f"Torretas en el mapa: {n}"
+        return ""
+
+    @staticmethod
+    def _boon_icon(screen, bid, center, color):
+        """Icono sencillo dibujado a mano para cada premio."""
+        x, y = center
+        if bid == "botin":                                  # engranaje de chatarra
+            pygame.draw.circle(screen, color, (x, y), 13, 3)
+            for k in range(8):
+                a = k * math.tau / 8
+                pygame.draw.line(screen, color, (x + 13 * math.cos(a), y + 13 * math.sin(a)),
+                                 (x + 19 * math.cos(a), y + 19 * math.sin(a)), 4)
+        elif bid == "reparacion":                           # cruz de reparación
+            pygame.draw.rect(screen, color, (x - 5, y - 17, 10, 34))
+            pygame.draw.rect(screen, color, (x - 17, y - 5, 34, 10))
+        elif bid == "escuadron":                            # dos drones
+            for dx in (-10, 10):
+                pygame.draw.polygon(screen, color, [(x + dx, y - 14), (x + dx + 9, y + 12), (x + dx - 9, y + 12)], 3)
+        elif bid == "red":                                  # rayo
+            pygame.draw.polygon(screen, color, [(x + 4, y - 19), (x - 10, y + 3), (x - 1, y + 3), (x - 5, y + 19),
+                                                (x + 10, y - 3), (x + 1, y - 3)])
+        else:                                               # llama
+            pygame.draw.polygon(screen, color, [(x, y - 19), (x + 12, y + 4), (x + 7, y + 16), (x - 7, y + 16),
+                                                (x - 12, y + 4)])
+            pygame.draw.polygon(screen, C.YELLOW, [(x, y - 4), (x + 5, y + 8), (x - 5, y + 8)])
+
     def draw_boon_offer(self, screen):
-        """Tres tarjetas en el centro de la pantalla: nombre, efecto y tecla; abajo, la cuenta atrás."""
+        """Tres tarjetas en el centro: icono, nombre, cuánto dura, efecto y qué cambia en tu partida; abajo, la cuenta
+        atrás como barra. La tarjeta que se elegirá sola si no decides lo indica."""
         offer = getattr(self, "boon_offer", None)
         if not offer:
             return
         hud = self.game.hud
         shade = pygame.Surface((C.WINDOW_WIDTH, C.WINDOW_HEIGHT), pygame.SRCALPHA)
-        shade.fill((0, 0, 0, 150))
+        shade.fill((0, 0, 0, 185))
         screen.blit(shade, (0, 0))
         cx, cy = C.WINDOW_WIDTH // 2, C.WINDOW_HEIGHT // 2
-        hud.text(screen, "BASE DESTRUIDA · ELIGE UN PREMIO", (cx, cy - 130), "l", C.YELLOW, center=True)
-        w_, h_, gap = 300, 150, 24
         ids = offer["ids"]
-        x0 = cx - (len(ids) * w_ + (len(ids) - 1) * gap) // 2
+        w_, h_, gap = 300, 190, 20
+        total_w = len(ids) * w_ + (len(ids) - 1) * gap
+        back = pygame.Rect(cx - total_w // 2 - 24, cy - 176, total_w + 48, 352)
+        hud.panel(screen, back, C.YELLOW)                   # fondo propio: tapa los carteles de oleada de detrás
+        hud.text(screen, "BASE DESTRUIDA", (cx, back.y + 26), "l", C.YELLOW, center=True)
+        hud.text(screen, "Elige un premio para lo que queda de este mapa", (cx, back.y + 58), "s", C.WHITE, center=True)
+        x0 = cx - total_w // 2
         mouse = pygame.mouse.get_pos()
         self.boon_rects = []
         for i, bid in enumerate(ids):
-            spec = U.BASE_BOONS[bid]
-            r = pygame.Rect(x0 + i * (w_ + gap), cy - 80, w_, h_)
+            spec, color = U.BASE_BOONS[bid], self.BOON_LOOK.get(bid, C.CYAN)
+            r = pygame.Rect(x0 + i * (w_ + gap), back.y + 84, w_, h_)
             self.boon_rects.append(r)
             hot = r.collidepoint(mouse)
-            hud.panel(screen, r, C.YELLOW if hot else C.CYAN)
-            hud.text(screen, f"[{i + 1}]", (r.x + 14, r.y + 12), "m", C.YELLOW)
-            hud.text(screen, _clip(spec["name"], 22), (r.x + 60, r.y + 12), "m", C.WHITE)
+            if hot:
+                pygame.draw.rect(screen, color, r.inflate(8, 8), 2, border_radius=6)
+            hud.panel(screen, r, color if hot else C.DARK_GRAY)
+            badge = pygame.Rect(r.x + 10, r.y + 10, 28, 28)
+            pygame.draw.rect(screen, color, badge, border_radius=4)
+            hud.text(screen, str(i + 1), badge.center, "m", (10, 12, 20), center=True, shadow=False)
+            self._boon_icon(screen, bid, (r.right - 28, r.y + 30), color)
+            size = "m" if hud._render("m", spec["name"], C.WHITE).get_width() <= w_ - 100 else "s"   # el icono va a la derecha
+            hud.text(screen, spec["name"], (r.x + 48, r.y + 14 + (3 if size == "s" else 0)), size, C.WHITE)
+            lasting = any(k in spec for k in ("energy", "turret_damage"))
+            hud.text(screen, "HASTA EL FIN DEL MAPA" if lasting else "AL INSTANTE", (r.x + 14, r.y + 52), "s",
+                     color, shadow=False)
             for j, line in enumerate(wrap_px(hud, spec["description"], w_ - 28)[:3]):
-                hud.text(screen, line, (r.x + 14, r.y + 56 + j * 24), "s", (190, 225, 235))
-        hud.text(screen, f"Teclas 1-{len(ids)} o clic · elección automática en {max(0, offer['timer']):.0f} s",
-                 (cx, cy + 92), "s", C.DARK_GRAY, center=True)
+                hud.text(screen, line, (r.x + 14, r.y + 78 + j * 20), "s", (190, 225, 235))
+            ctx = self.boon_context(bid)
+            if ctx:
+                pygame.draw.line(screen, C.DARK_GRAY, (r.x + 12, r.bottom - 40), (r.right - 12, r.bottom - 40))
+                hud.text(screen, ctx, (r.x + 14, r.bottom - 30), "s", C.WHITE, shadow=False)
+            if i == 0:
+                hud.text(screen, "por defecto", (r.right - 12 - hud._render("s", "por defecto", C.WHITE).get_width(),
+                                                 r.y + 52), "s", C.DARK_GRAY, shadow=False)
+        frac = max(0.0, min(1.0, offer["timer"] / U.BOON_AUTO_PICK))
+        bar = pygame.Rect(cx - 200, back.bottom - 40, 400, 6)
+        pygame.draw.rect(screen, (30, 32, 44), bar)
+        pygame.draw.rect(screen, C.YELLOW, (bar.x, bar.y, int(bar.w * frac), bar.h))
+        hud.text(screen, f"Teclas 1-{len(ids)} o clic · si no eliges, en {max(0, offer['timer']):.0f} s se toma la 1",
+                 (cx, back.bottom - 20), "s", C.DARK_GRAY, center=True, shadow=False)
 
     def _apply_reward(self, reward):
         """Reward de la base destruida (UNITS.REWARD_DEFINITIONS): lo registra en el tracker permanente, aplica su efecto

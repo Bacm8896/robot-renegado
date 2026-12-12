@@ -7038,6 +7038,12 @@ step(game, 30)
 assert a2.wave.timer == t_ and a2.boon_offer["timer"] < U.BOON_AUTO_PICK          # congelada; solo corre la cuenta atrás
 game.machine.draw(game.screen)
 assert len(a2.boon_rects) == U.BOON_CHOICES
+assert all(a2.boon_context(b) for b in U.BASE_BOONS)                             # cada tarjeta dice qué cambia ahora
+assert a2.boon_context("botin") == f"Chatarra: {r_.metal} -> {r_.metal + U.BASE_BOONS['botin']['scrap']}"
+a2.offer_boons(list(U.BASE_BOONS)[:U.BOON_CHOICES])
+game.machine.draw(game.screen)                                                    # las 5 tarjetas se dibujan sin errores
+a2.offer_boons(list(U.BASE_BOONS)[-U.BOON_CHOICES:])
+game.machine.draw(game.screen)
 a2.offer_boons(["botin", "red", "municion"])
 press(game, pygame.K_9)                                                           # otras teclas: tragadas, sin efecto
 assert a2.boon_offer is not None
