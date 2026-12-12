@@ -91,6 +91,7 @@ class HUD:
             return pygame.font.SysFont("consolas", size, bold=True)
         self.fonts = {"s": font(15), "m": font(20), "l": font(34), "xl": font(64)}
         self._text_cache = {}
+        self._hints = {}              # clave -> (inicio, último dibujo) de las ayudas de controles que se desvanecen
 
     # --- primitivas ---
     def _render(self, size, msg, color):
@@ -110,6 +111,31 @@ class HUD:
             surface.blit(self._render(size, msg, (0, 0, 0)), r.move(2, 2))
         surface.blit(img, r)
         return r
+
+    def hint_alpha(self, key, show=False):
+        """Opacidad (0-255) de una ayuda de controles: entera durante `HUD_HINT_HOLD` s desde que se empezó a dibujar,
+        luego se desvanece. `show=True` (p. ej. en pausa) la mantiene visible. Si deja de dibujarse más de 2 s
+        (otra escena, otro sub-acto), al volver cuenta de nuevo."""
+        now = _now()
+        start, last = self._hints.get(key, (now, now))
+        if show or now - last > 2.0:
+            start = now
+        self._hints[key] = (start, now)
+        t = now - start
+        if t <= C.HUD_HINT_HOLD:
+            return 255
+        return max(0, round(255 * (1.0 - (t - C.HUD_HINT_HOLD) / C.HUD_FADE_TIME)))
+
+    def hint_lines(self, surface, key, lines, show=False):
+        """Líneas de controles centradas abajo (`lines` = [(texto, y)]) que se desvanecen solas."""
+        alpha = self.hint_alpha(key, show)
+        if alpha <= 0:
+            return
+        top = min(y for _, y in lines) - 12
+        lay = fade.layer((C.WINDOW_WIDTH, max(y for _, y in lines) - top + 14))
+        for msg, y in lines:
+            self.text(lay, msg, (C.WINDOW_WIDTH // 2, y - top), "s", C.DARK_GRAY, center=True)
+        fade.blit_faded(surface, lay, (0, top), alpha)
 
     def bar(self, surface, rect, frac, color, label=None):
         rect = pygame.Rect(rect)
@@ -445,7 +471,7 @@ class HUD:
 
     # --- HUD de los sub-actos 1.1 a 1.4 ---
     def draw_level(self, surface, player, resources, sub_act, objective, dialogue, radar=None,
-                   checklist=None, banner=None, build=None, level_hint=None):
+                   checklist=None, banner=None, build=None, level_hint=None, hint_show=False):
         """`radar`: dict(level, enemies, bosses, targets, player_screen) o None (sin señal)."""
         T = self.TOP
         if player.equipped:
@@ -474,7 +500,7 @@ class HUD:
         if build is not None:
             self.build_panel(surface, resources, build["choice"], build["menu"], build["cost_fn"])
         if level_hint:
-            self.text(surface, level_hint, (C.WINDOW_WIDTH // 2, C.WINDOW_HEIGHT - 84), "s", C.DARK_GRAY, center=True)
+            self.hint_lines(surface, ("level", level_hint), [(level_hint, C.WINDOW_HEIGHT - 84)], hint_show)
         self.ammo_message(surface, player)
         if build is not None and build.get("energy_warning"):
             self.energy_warning_message(surface)
@@ -639,10 +665,11 @@ class HUD:
         self.text(surface, f"Enemigos activos: {s.active_enemies()}/{q.cap}" + (f" · refuerzos en cola: {q.pending}" if q.pending else ""),
                   (C.WINDOW_WIDTH - 312, T + 128), "s", C.ORANGE if q.pending else C.DARK_GRAY, shadow=False)
         self.build_panel(surface, s.res, s.build_choice, s.build_menu, s._cost, shift=-60)
-        self.text(surface, "WASD / bordes: cámara · clic izq. / arrastre: seleccionar drones · clic der.: mover / foco (sin selección: ataque global)",
-                  (C.WINDOW_WIDTH // 2, C.WINDOW_HEIGHT - 102), "s", C.DARK_GRAY, center=True)
-        self.text(surface, "1-8 edificio · F1-F4 drones · clic der. sobre una obra: cancelar · ESPACIO pausa",
-                  (C.WINDOW_WIDTH // 2, C.WINDOW_HEIGHT - 84), "s", C.DARK_GRAY, center=True)
+        self.hint_lines(surface, "siege", [
+            ("WASD / bordes: cámara · clic izq. / arrastre: seleccionar drones · clic der.: mover / foco (sin selección: ataque global)",
+             C.WINDOW_HEIGHT - 102),
+            ("1-8 edificio · F1-F4 drones · clic der. sobre una obra: cancelar · ESPACIO pausa", C.WINDOW_HEIGHT - 84)],
+            getattr(s, "paused", False))
         self.siege_banner(surface, s.phase_banner)
         self.minimap_act2(surface, (s.map_w, s.map_h), s.core.pos, s.core, None, s.world.structures,
                           list(s.world.deposits) + list(s.nodes), s.world.drones, s.minimap_enemies(), s.revealers(), s.fog,
@@ -730,10 +757,11 @@ class HUD:
         self.progress_bar.draw(self, surface, (rx - 300, T + 168 + dy), resources, short=True)
 
         self.build_panel(surface, resources, build_choice, menu, cost_fn, shift=-60)
-        self.text(surface, "WASD / flechas / bordes: cámara · clic izq. construir · R+clic reparar · E mejorar muro · ESPACIO pausa",
-                  (C.WINDOW_WIDTH // 2, C.WINDOW_HEIGHT - 102), "s", C.DARK_GRAY, center=True)
-        self.text(surface, "1-8 edificio · F1-F4 drones · T árbol · clic izq./arrastre: seleccionar · clic der.: orden / menú · ESC: soltar",
-                  (C.WINDOW_WIDTH // 2, C.WINDOW_HEIGHT - 84), "s", C.DARK_GRAY, center=True)
+        self.hint_lines(surface, "act2", [
+            ("WASD / flechas / bordes: cámara · clic izq. construir · R+clic reparar · E mejorar muro · ESPACIO pausa",
+             C.WINDOW_HEIGHT - 102),
+            ("1-8 edificio · F1-F4 drones · T árbol · clic izq./arrastre: seleccionar · clic der.: orden / menú · ESC: soltar",
+             C.WINDOW_HEIGHT - 84)], extras.get("paused", False))
         if extras.get("energy_warning"):
             self.energy_warning_message(surface)
         self.minimap_act2(surface, extras["world_size"], None, core, fc, extras["structures"],

@@ -202,14 +202,35 @@ class DialogueBox:
     def draw(self, surface, hud):
         blocking = self.current_blocking
         if blocking is None:
-            y = C.WINDOW_HEIGHT - 130 - 24 * len([ln for ln in self.lines if not ln.blocking])
-            for ln in (ln for ln in self.lines if not ln.blocking):
-                color = SENDER_COLORS.get(ln.sender, C.WHITE)
-                fade = 1.0 if not ln.revealed else max(0.35, min(1.0, ln.ttl))
-                hud.text(surface, f"{ln.sender}> {ln.text[:int(ln.shown)]}", (16, y), "m", _dim(color, fade))
-                y += 24
+            self._draw_console(surface, hud)
             return
         self._draw_overlay(surface, hud, blocking)
+
+    CONSOLE_WIDTH = 640              # px: los mensajes largos parten en dos renglones en vez de cruzar la pantalla
+    CONSOLE_ROW = 18
+
+    def _draw_console(self, surface, hud):
+        """Mensajes que no pausan: letra pequeña, abajo a la izquierda, y al final de su tiempo se apagan del todo."""
+        font = hud.fonts["s"]
+        blocks = []
+        for ln in (ln for ln in self.lines if not ln.blocking):
+            alpha = 255 if not ln.revealed else round(255 * max(0.0, min(1.0, ln.ttl)))
+            rows = self._wrap(f"{ln.sender}> {ln.text[:int(ln.shown)]}", font, self.CONSOLE_WIDTH)
+            blocks.append((ln, rows, alpha))
+        y = C.WINDOW_HEIGHT - 124 - self.CONSOLE_ROW * sum(len(rows) for _, rows, _ in blocks)
+        for ln, rows, alpha in blocks:
+            if alpha <= 0:
+                y += self.CONSOLE_ROW * len(rows)
+                continue
+            color = SENDER_COLORS.get(ln.sender, C.WHITE)
+            lay = pygame.Surface((self.CONSOLE_WIDTH + 20, self.CONSOLE_ROW * len(rows) + 4), pygame.SRCALPHA)
+            lay.fill((8, 10, 18, 120))                        # franja tenue: se lee sobre cualquier fondo
+            for i, row in enumerate(rows):
+                hud.text(lay, row, (8, 2 + i * self.CONSOLE_ROW), "s", color if i == 0 else C.WHITE)
+            if alpha < 255:
+                lay.set_alpha(alpha)
+            surface.blit(lay, (10, y))
+            y += self.CONSOLE_ROW * len(rows)
 
     def _draw_overlay(self, surface, hud, ln):
         """Capa de diálogo pausado estilo Codec: retrato, nombre, texto e indicador parpadeante."""
