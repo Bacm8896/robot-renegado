@@ -4733,6 +4733,13 @@ a2.grid.update()
 step(game, 2)
 tw2_ = next(iter(a2.world.towers))
 assert tw2_.energized and a2.res.energy == 1 + 4                        # pilón 1 + torreta 4 (antes 5)
+# al COLOCAR también cuenta la Red Eficiente: con 4 libres cabe una Ligera (pide 4, no 5); la tarjeta enseña 4
+assert _Bld.energy_need("tower") == 4 and _Bld.energy_need("balista") == 10 and _Bld.energy_need("pylon") == 1
+a2.energy_free = lambda: 4
+assert a2._energy_ok("tower") and not a2._energy_ok("balista")
+from src.ui.tooltips import building_card as _bcard
+assert _bcard("tower", 0, a2.res, 4)["rows"][0][3] == 4
+del a2.energy_free
 game.machine.transition(GameState.MENU)
 game.machine.transition(GameState.SUB_ACT_1_2)
 assert _factory_mod.COMMAND["time_mult"] == 1.0 and _Bld.energy_mult == 1.0 and _enemy_mod.SCRAP_MULT["value"] == 1.0

@@ -149,6 +149,14 @@ class Building(GameSprite):
         return Building.LABELS[self.building_type]
 
     # --- mejoras del muro: Reforzado (nivel 2) y Electrificado (nivel 3) ---
+    @staticmethod
+    def energy_need(btype):
+        """Energía que pedirá una estructura NUEVA de `btype` (al colocarla y en su tarjeta), con la Red Eficiente aplicada."""
+        e = Building.STATS[btype]["energy"]
+        if Building.energy_mult != 1.0 and btype in TURRETS and e > 0:
+            return max(1, int(e * Building.energy_mult + 0.5))
+        return e
+
     def energy_draw(self):
         """Energía que pide a la red: su consumo, con la Red Eficiente (rama de Mando) aplicada a las torretas."""
         if Building.energy_mult != 1.0 and self.building_type in TURRETS and self.energy_cost > 0:

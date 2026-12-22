@@ -122,12 +122,16 @@ MEDKITS = {
     "enemy_chance": {"scout": 0.03, "soldier": 0.08, "ariete": 0.15, "tank": 0.20},
 }
 
-# Árbol de mejoras del Operador (Terminal Táctico, persistente en CampaignRun). DOS ramas lineales (3 y 4 nodos), pagadas
-# SOLO con Núcleos de Plasma (cost = chatarra = 0): cada nodo exige haber comprado el anterior de su rama. El golpe cuerpo a
-# cuerpo de emergencia (clic derecho) no tiene mejoras.
+# Árbol de mejoras del Terminal Táctico (persistente en CampaignRun). TRES ramas, pagadas SOLO con Núcleos de Plasma
+# (cost = chatarra = 0): cada nodo exige haber comprado el anterior de su rama, y el final de cada rama ("choice") es elegir
+# UNA de dos opciones (comprar una bloquea la otra para toda la campaña).
 #   Ofensiva · Balística:    A1 Gatillo Automático (1) -> A2 Calibre Perforante I (3) -> A3 Sobrecarga Balística (5)
+#                             -> elige: Cargador de Tambor (6) o Culata Reforzada (6).
 #   Supervivencia · Exotraje: B1 Impulso Doble (1) -> B2 Blindaje de Titanio (3) -> B3 Celda Vital I (4): 4º bloque de vida
-#                             -> B4 Celda Vital II (6): 5º bloque de vida.  Total del árbol: 9 + 14 = 23 Núcleos.
+#                             -> B4 Celda Vital II (6): 5º bloque -> elige: Nanorreparadores (7) o Servomotores (7).
+#   Mando (modo Comandante):  M1 Línea de Montaje (1) -> M2 Reciclaje de Campo (3) -> M3 Red Eficiente (5)
+#                             -> elige: Hangar Ampliado (7) o Artillería Pesada (7).
+#   Árbol completo (con un final por rama): 15 + 21 + 16 = 52 Núcleos.
 # (La Nanoregeneración Acelerada se retiró: las partidas que la tenían recuperan sus 3 Núcleos, ver LEGACY_NODE_REFUND.)
 OPERATOR_TREE = {
     "gatillo_automatico": {"branch": "offensive", "tier": 1, "label": "Gatillo Automático", "cost": 0, "cores": 1,

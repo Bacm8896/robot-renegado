@@ -31,8 +31,9 @@ class SiteQueueMixin:
         stats = Building.STATS[btype]
         scrap, cores = self._cost(btype), stats["cores"]
         queued_energy = sum(s.energy for s in self.sites)
-        if stats["energy"] > self.energy_free() - queued_energy:
-            self.notify(f"Energía insuficiente: {Building.LABELS[btype]} necesita {stats['energy']} y quedan "
+        need = Building.energy_need(btype)                          # con la Red Eficiente, las torretas piden menos
+        if need > self.energy_free() - queued_energy:
+            self.notify(f"Energía insuficiente: {Building.LABELS[btype]} necesita {need} y quedan "
                         f"{self.energy_free() - queued_energy}. Extiende la red con más pilones.", 3)
             self.build_cd = 0.5
             return None
@@ -42,7 +43,7 @@ class SiteQueueMixin:
             return None
         deposit = self._deposit_at(Vector2(rect.center)) if btype == "extractor" else None
         ghost = self._ghost_image(btype, rect.center, deposit)
-        site = ConstructionSite(btype, rect.center, ghost, scrap, cores, stats["energy"], stats["hp"], deposit)
+        site = ConstructionSite(btype, rect.center, ghost, scrap, cores, need, stats["hp"], deposit)
         self.sites.append(site)
         audio.play("place")                                         # sitio de obra colocado
         self.world.all_sprites.add(site)
