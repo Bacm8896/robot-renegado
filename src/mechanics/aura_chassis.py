@@ -26,3 +26,17 @@ def apply(res):
     Building.aura_boost = A["turret_damage"] if has(res, "aim_parts") else 0.0
     Vulcano.cost_mult = A["repair_cost_mult"] if has(res, "repair_parts") else 1.0
     factory.AURA_BOOST["speed"] = A["drone_speed"] if has(res, "signal_parts") else 0.0
+
+
+def refresh_drones(drones):
+    """Ajusta la velocidad de los drones de Fábrica YA desplegados a la pasiva 5/6 actual (al instalar la pieza en la base:
+    los nuevos ya salen con ella desde drone_stats)."""
+    from src.entities import factory
+    mult = 1 + factory.AURA_BOOST["speed"]
+    for d in drones:
+        if getattr(d, "drone_type", None) not in U.DRONE_TYPES or "speed" not in d.stats:
+            continue
+        old = d.stats.get("aura_mult", 1.0)
+        if old != mult:
+            d.speed = d.stats["speed"] = round(d.stats["speed"] / old * mult)
+            d.stats["aura_mult"] = mult

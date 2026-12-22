@@ -30,6 +30,7 @@ def drone_stats(drone_type, upgrades=(), rewards=None):
         stats[key] = stats.get(key, 0) + value
     if AURA_BOOST["speed"] and "speed" in stats:
         stats["speed"] = round(stats["speed"] * (1 + AURA_BOOST["speed"]))
+        stats["aura_mult"] = 1 + AURA_BOOST["speed"]   # lo que ya lleva aplicado (aura_chassis.refresh_drones)
     stats["mk"] = 2 if bonus else 1                  # Mk.II con la mejora (nombre del tooltip del dron)
     return stats
 
