@@ -3263,6 +3263,24 @@ assert (_Bld.aura_boost, _Vul.cost_mult, _fac.AURA_BOOST["speed"]) == (0.0, 1.0,
 r21.chassis_installed = 5
 _ac.apply(r21)
 assert _Bld.aura_boost == 0.10 and _Vul.cost_mult == 0.70 and _fac.drone_stats("attack")["speed"] == round(_spd0 * 1.15)
+# pieza 5/6 instalada con drones ya desplegados: también ellos aceleran (y vuelven a su velocidad si se quita)
+from src.entities.drones import DRONE_CLASSES as _DCa
+r21.chassis_installed = 4
+_ac.apply(r21)
+_dra = _DCa["attack"](Vector2(500, 500), _fac.drone_stats("attack"), home=Vector2(500, 500))
+assert _dra.speed == _spd0
+r21.chassis_installed = 5
+_ac.apply(r21)
+_ac.refresh_drones([_dra])
+assert _dra.speed == _dra.stats["speed"] == round(_spd0 * 1.15)
+_ac.refresh_drones([_dra])
+assert _dra.speed == round(_spd0 * 1.15)                                  # no se acumula
+r21.chassis_installed = 0
+_ac.apply(r21)
+_ac.refresh_drones([_dra])
+assert _dra.speed == _spd0
+r21.chassis_installed = 5                                                 # el resto del bloque sigue con 5/6
+_ac.apply(r21)
 _tw = next((b_ for b_ in a21.world.structures if getattr(b_, "damage", 0)), None)
 if _tw is not None:
     assert abs(_tw.hit_damage - _tw.damage * (1 + _Bld.damage_boost + 0.10)) < 1e-9
@@ -7277,6 +7295,13 @@ assert len(U.AURA_MEMORIES_UNNAMED) == len(U.AURA_MEMORIES)
 assert not any("FORJA" in m for m in U.AURA_MEMORIES_UNNAMED)
 r_.forja_known = True
 r_.aura_memories, r_.chassis_found = told_, ch_
+# tras cargar o reintentar, los recuerdos de las piezas que ya tienes no se repiten
+r_.aura_memories = set()
+r_.load_save(r_.to_save())
+assert r_.aura_memories == set(range(1, ch_ + 1)) and r_.take_aura_memories() == []
+r_.aura_memories = set()
+r_.restore(r_.snapshot())
+assert r_.take_aura_memories() == []
 m_ = r_.metal - 100                                                               # descontar los premios ya cobrados
 step(game, 2)
 assert not a2.victory

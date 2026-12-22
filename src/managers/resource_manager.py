@@ -602,6 +602,8 @@ class ResourceManager:
         self.factory_blueprints = self.campaign_run.factory_blueprints or bool(snap.get("factory_blueprints", False))
         for f in self._BASE_FIELDS:
             setattr(self, f, copy.deepcopy(snap[f]))
+        # cada pieza recuperada ya contó su recuerdo al recogerla: tras cargar o reintentar no se repiten
+        self.aura_memories = set(range(1, min(self.chassis_found, len(U.AURA_MEMORIES)) + 1))
 
     # --- chasis de AURA ---
     @property
