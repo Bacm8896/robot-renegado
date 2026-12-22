@@ -17,8 +17,10 @@ def has(res, key):
     return parts(res) >= U.AURA_CHASSIS[key]
 
 
-def apply(res):
-    """Ajusta las pasivas del chasis a las piezas instaladas de `res` (0 piezas = todo a su valor base)."""
+def apply(res, commander=True):
+    """Ajusta las pasivas del chasis a las piezas instaladas de `res` (0 piezas = todo a su valor base). También ajusta
+    las de la rama de Mando del árbol (command_tree), que solo cuentan con `commander` (modo Comandante)."""
+    from src.mechanics import command_tree
     from src.entities.building import Building
     from src.entities.vulcano import Vulcano
     from src.entities import factory
@@ -26,6 +28,7 @@ def apply(res):
     Building.aura_boost = A["turret_damage"] if has(res, "aim_parts") else 0.0
     Vulcano.cost_mult = A["repair_cost_mult"] if has(res, "repair_parts") else 1.0
     factory.AURA_BOOST["speed"] = A["drone_speed"] if has(res, "signal_parts") else 0.0
+    command_tree.apply(res, commander)
 
 
 def refresh_drones(drones):

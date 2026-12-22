@@ -149,7 +149,7 @@ class ConstructionMixin(BunkerMixin):
                       key=lambda b: b.build_order)
 
     def energy_used(self):
-        return self._upkeep() + sum(b.energy_cost for b in self._consumers() if b.energized)
+        return self._upkeep() + sum(b.energy_draw() for b in self._consumers() if b.energized)
 
     def energy_free(self):
         return self.energy_capacity() - self.energy_used()
@@ -158,8 +158,8 @@ class ConstructionMixin(BunkerMixin):
         """Reparte la capacidad entre las estructuras (las más antiguas primero) y apaga las que no caben."""
         cap, upkeep, used, cut = self.energy_capacity(), self._upkeep(), 0, []
         for b in self._consumers():
-            if upkeep + used + b.energy_cost <= cap:
-                used += b.energy_cost
+            if upkeep + used + b.energy_draw() <= cap:
+                used += b.energy_draw()
                 b.energized = True
             else:
                 if b.energized:

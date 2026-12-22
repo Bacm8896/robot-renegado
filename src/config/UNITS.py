@@ -151,10 +151,46 @@ OPERATOR_TREE = {
     "celda_vital_2": {"branch": "survival", "tier": 4, "label": "Celda Vital II", "cost": 0, "cores": 6,
                       "requires": "celda_vital", "desc": "Segunda celda de energía: el exotraje aguanta otro bloque completo",
                       "effect": "5º bloque de vida (166 HP en total)"},
+    # Final de cada rama: ELIGE UNA de dos ("choice" = grupo). Comprar una bloquea la otra para toda la campaña.
+    "cargador_tambor": {"branch": "offensive", "tier": 4, "label": "Cargador de Tambor", "cost": 0, "cores": 6,
+                        "requires": "sobrecarga_balistica", "choice": "offensive_end",
+                        "desc": "Tambor de gran capacidad: más tiempo disparando antes de quedarte seco",
+                        "effect": "Munición máxima 150 -> 210"},
+    "culata_reforzada": {"branch": "offensive", "tier": 4, "label": "Culata Reforzada", "cost": 0, "cores": 6,
+                         "requires": "sobrecarga_balistica", "choice": "offensive_end",
+                         "desc": "Culata de titanio: el golpe cuerpo a cuerpo aparta a los que se acercan",
+                         "effect": "Golpe 25 -> 50 de daño · empuje 50 -> 90"},
+    "nanorreparadores": {"branch": "survival", "tier": 5, "label": "Nanorreparadores", "cost": 0, "cores": 7,
+                         "requires": "celda_vital_2", "choice": "survival_end",
+                         "desc": "Enjambre de reparadores en el exotraje: los bloques dañados se cierran antes",
+                         "effect": "Regeneración de vida x1,5"},
+    "servomotores": {"branch": "survival", "tier": 5, "label": "Servomotores", "cost": 0, "cores": 7,
+                     "requires": "celda_vital_2", "choice": "survival_end",
+                     "desc": "Servos de carrera en las piernas del exotraje",
+                     "effect": "Velocidad 300 -> 340"},
+    # Rama de MANDO: se nota en modo Comandante (mapas de campaña, asedio y la Base Central), donde no hay Operador.
+    "linea_montaje": {"branch": "command", "tier": 1, "label": "Línea de Montaje", "cost": 0, "cores": 1,
+                      "requires": None, "desc": "Cadena de montaje automatizada en cada Fábrica de Drones",
+                      "effect": "Drones en 7,5 s (antes 10) · Fábrica lista en 15 s"},
+    "reciclaje_campo": {"branch": "command", "tier": 2, "label": "Reciclaje de Campo", "cost": 0, "cores": 3,
+                        "requires": "linea_montaje", "desc": "Los restos se separan y aprovechan mejor",
+                        "effect": "+25% de chatarra de enemigos y extractores"},
+    "red_eficiente": {"branch": "command", "tier": 3, "label": "Red Eficiente", "cost": 0, "cores": 5,
+                      "requires": "reciclaje_campo", "desc": "Reguladores nuevos en las torretas: menos pérdida en la red",
+                      "effect": "Torretas -20% de energía (Ligera 5 -> 4, Pesada 12 -> 10)"},
+    "hangar_ampliado": {"branch": "command", "tier": 4, "label": "Hangar Ampliado", "cost": 0, "cores": 7,
+                        "requires": "red_eficiente", "choice": "command_end",
+                        "desc": "Más bahías de mantenimiento: cada Fábrica sostiene un escuadrón mayor",
+                        "effect": "+2 drones por Fábrica (8 -> 10)"},
+    "artilleria_pesada": {"branch": "command", "tier": 4, "label": "Artillería Pesada", "cost": 0, "cores": 7,
+                          "requires": "red_eficiente", "choice": "command_end",
+                          "desc": "Proyectiles de mayor carga en todas las torretas",
+                          "effect": "Torretas +15% de daño"},
 }
 UPGRADES_TREE = {
-    "offensive": ["gatillo_automatico", "calibre_perforante", "sobrecarga_balistica"],
-    "survival": ["impulso_doble", "blindaje_titanio", "celda_vital", "celda_vital_2"],
+    "offensive": ["gatillo_automatico", "calibre_perforante", "sobrecarga_balistica", "cargador_tambor", "culata_reforzada"],
+    "survival": ["impulso_doble", "blindaje_titanio", "celda_vital", "celda_vital_2", "nanorreparadores", "servomotores"],
+    "command": ["linea_montaje", "reciclaje_campo", "red_eficiente", "hangar_ampliado", "artilleria_pesada"],
 }
 OPERATOR_EFFECTS = {
     "rifle_damage_tier2": 16, "rifle_damage_tier3": 20,   # daño del rifle con A2 y A3 (base: PLAYER["shoot_damage"] = 12)
@@ -164,6 +200,18 @@ OPERATOR_EFFECTS = {
     "flat_armor": 4,                                      # B2: armadura plana por impacto
     "extra_blocks": 1,                                    # B3 / B4 Celda Vital I y II: +1 bloque de vida cada una (3 -> 4 -> 5)
     "vital_cells": ("celda_vital", "celda_vital_2"),
+    "drum_ammo": 60,                                      # A4a Cargador de Tambor: +60 de munición máxima (150 -> 210)
+    "melee_damage": 50, "melee_knockback": 90,            # A4b Culata Reforzada: golpe y empuje
+    "regen_mult": 1.5,                                    # B5a Nanorreparadores: x1,5 a toda la regeneración
+    "speed_bonus": 40,                                    # B5b Servomotores: +40 de velocidad (300 -> 340)
+}
+# Efectos de la rama de Mando (los aplica src/mechanics/command_tree.py solo en las escenas del Comandante)
+COMMAND_EFFECTS = {
+    "factory_time_mult": 0.75,       # M1 Línea de Montaje: tiempo de fabricación (10 s) y de despliegue (20 s) de la Fábrica
+    "scrap_mult": 1.25,              # M2 Reciclaje de Campo: chatarra de enemigos y extractores
+    "turret_energy_mult": 0.80,      # M3 Red Eficiente: consumo de las torretas (redondeo al entero más cercano)
+    "hangar_drones": 2,              # M4a Hangar Ampliado: drones extra por Fábrica operativa
+    "turret_damage": 0.15,           # M4b Artillería Pesada: +% de daño de las torretas
 }
 
 # Árbol anterior (partidas guardadas): al cargar, los nodos que ya no existen se devuelven en Núcleos (su coste de entonces) y
@@ -183,6 +231,15 @@ OPERATOR_BONUSES = {
     "blindaje_titanio": {"name": "Blindaje_Titanio", "bonus": {"flat_armor": OPERATOR_EFFECTS["flat_armor"]}},
     "celda_vital": {"name": "Celda_Vital_I", "bonus": {"health_blocks": OPERATOR_EFFECTS["extra_blocks"]}},
     "celda_vital_2": {"name": "Celda_Vital_II", "bonus": {"health_blocks": OPERATOR_EFFECTS["extra_blocks"]}},
+    "cargador_tambor": {"name": "Cargador_Tambor", "bonus": {"ammo_max": OPERATOR_EFFECTS["drum_ammo"]}},
+    "culata_reforzada": {"name": "Culata_Reforzada", "bonus": {"melee_damage": 25}},
+    "nanorreparadores": {"name": "Nanorreparadores", "bonus": {"regen_mult": 0.5}},
+    "servomotores": {"name": "Servomotores", "bonus": {"move_speed": OPERATOR_EFFECTS["speed_bonus"]}},
+    "linea_montaje": {"name": "Linea_Montaje", "bonus": {"factory_time": -0.25}},
+    "reciclaje_campo": {"name": "Reciclaje_Campo", "bonus": {"scrap_gain": 0.25}},
+    "red_eficiente": {"name": "Red_Eficiente", "bonus": {"turret_energy": -0.20}},
+    "hangar_ampliado": {"name": "Hangar_Ampliado", "bonus": {"drones_per_factory": COMMAND_EFFECTS["hangar_drones"]}},
+    "artilleria_pesada": {"name": "Artilleria_Pesada", "bonus": {"turret_damage": COMMAND_EFFECTS["turret_damage"]}},
 }
 # Nodo de recompensa (P4) -> id público del nodo en el árbol de la UI
 REWARD_NODE_NAMES = {"PLAYER_UPGRADE_1": "Armor_Light", "PLAYER_UPGRADE_2": "Speed_Boost", "PLAYER_UPGRADE_3": "Extended_Ammo",

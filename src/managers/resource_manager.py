@@ -169,10 +169,16 @@ class CampaignRun:
         desconocidas se ignoran y solo se conserva lo alcanzable por la cadena de prerrequisitos de cada rama."""
         names = {U.LEGACY_OPERATOR_NODES.get(n, n) for n in raw}
         refund = sum(U.LEGACY_NODE_REFUND.get(n, 0) for n in raw if n in U.LEGACY_NODE_REFUND)
-        kept = set()
+        kept, chosen = set(), set()
         for node, spec in sorted(U.OPERATOR_TREE.items(), key=lambda kv: kv[1]["tier"]):
+            group = spec.get("choice")
+            if group in chosen:                      # final de rama: solo una de las dos (la otra se devuelve en Núcleos)
+                refund += spec["cores"] if node in names else 0
+                continue
             if node in names and (spec["requires"] is None or spec["requires"] in kept):
                 kept.add(node)
+                if group:
+                    chosen.add(group)
         return kept, refund
 
     # --- ciclo de vida de un mapa ---
@@ -669,10 +675,22 @@ class ResourceManager:
     def owns(self, node):
         return node in self.op_nodes
 
+    @staticmethod
+    def node_rival(node):
+        """La otra opción del final de rama de `node` (UNITS.OPERATOR_TREE[...]["choice"]), o None si no es de elegir."""
+        group = U.OPERATOR_TREE[node].get("choice")
+        if not group:
+            return None
+        return next((n for n, s in U.OPERATOR_TREE.items() if s.get("choice") == group and n != node), None)
+
     def node_state(self, node):
-        """"owned" (comprado), "available" o "locked" (falta el nodo anterior de su rama)."""
+        """"owned" (comprado), "available", "locked" (falta el nodo anterior de su rama) o "excluded" (final de rama:
+        ya elegiste la otra opción)."""
         if node in self.op_nodes:
             return "owned"
+        rival = self.node_rival(node)
+        if rival is not None and rival in self.op_nodes:
+            return "excluded"
         req = U.OPERATOR_TREE[node]["requires"]
         return "locked" if req is not None and req not in self.op_nodes else "available"
 
@@ -708,7 +726,8 @@ class ResourceManager:
         return U.OPERATOR_EFFECTS["rifle_pierce_tier2"] if self.owns("calibre_perforante") else 1
 
     def ammo_capacity(self):
-        return C.PLAYER_AMMO_CAPACITY + self.reward_tracker.player_bonus("ammo_max")
+        drum = U.OPERATOR_EFFECTS["drum_ammo"] if self.owns("cargador_tambor") else 0      # A4a Cargador de Tambor
+        return C.PLAYER_AMMO_CAPACITY + self.reward_tracker.player_bonus("ammo_max") + drum
 
     @property
     def aura_scan(self):

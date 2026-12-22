@@ -114,7 +114,7 @@ def structure_card(b):
     """Tarjeta de una estructura del mapa: energía consumida, HP, rango y estado."""
     rows = [("text", f"HP: {max(0, int(b.hp))}/{b.max_hp}", C.WHITE)]
     if b.energy_cost:
-        rows.append(("text", f"Energía consumida: {b.energy_cost}", C.YELLOW))
+        rows.append(("text", f"Energía consumida: {b.energy_draw()}", C.YELLOW))
     if b.range:
         rows.append(("text", f"Rango: {int(b.effective_range())}px", C.WHITE))
     if b.building_type == "wall":
@@ -265,12 +265,19 @@ def node_card(node, resources):
     scrap, cores = spec["cost"], spec["cores"]
     rows = [("cost", scrap, cores, 0, (resources.can_afford(scrap), resources.cores >= cores, True)), ("sep",),
             ("text", "EFECTO: " + spec["effect"], C.WHITE), ("text", spec["desc"], (150, 156, 175))]
+    if spec["branch"] == "command":
+        rows.append(("text", "Se nota en modo Comandante: mapas, asedio y Base Central", (255, 190, 90)))
     if spec["requires"] is not None:
         req = U.OPERATOR_TREE[spec["requires"]]["label"]
         done = resources.owns(spec["requires"])
         rows.append(("text", f"Requiere: {req}" + (" (comprado)" if done else " (bloqueado)"),
                      C.GREEN if done else C.RED))
+    rival = resources.node_rival(node)
+    if rival is not None:
+        rows.append(("text", f"Final de rama: elige esta o {U.OPERATOR_TREE[rival]['label']} (la otra se bloquea)",
+                     C.YELLOW))
     state = resources.node_state(node)
-    rows += [("sep",), ("text", {"owned": "COMPRADO", "available": "[Click Izq] Comprar", "locked": "BLOQUEADO"}[state],
-                        {"owned": C.GREEN, "available": C.CYAN, "locked": C.RED}[state])]
+    rows += [("sep",), ("text", {"owned": "COMPRADO", "available": "[Click Izq] Comprar", "locked": "BLOQUEADO",
+                                 "excluded": "DESCARTADA: elegiste la otra"}[state],
+                        {"owned": C.GREEN, "available": C.CYAN, "locked": C.RED, "excluded": C.DARK_GRAY}[state])]
     return {"title": spec["label"].upper(), "rows": rows}

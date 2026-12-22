@@ -6,7 +6,7 @@ Los bonus se calculan (no se acumulan): llamar dos veces a `apply_bonus` no los 
 `Player.apply_upgrades` / `Player.refresh_rewards`; `active_bonuses` es el mismo resultado en el vocabulario de la UI."""
 from src.config import UNITS as U
 
-_CATEGORIES = {"OFENSIVA": "offensive", "SUPERVIVENCIA": "survival"}
+_CATEGORIES = {"OFENSIVA": "offensive", "SUPERVIVENCIA": "survival", "MANDO": "command"}
 
 
 class UpgradeManager:
@@ -42,6 +42,8 @@ class UpgradeManager:
         """Desbloquea un nodo sin coste (los rewards lo hacen). False si ya estaba o no existe."""
         kind, ident = self._resolve(name)
         if kind == "node" and ident not in self.res.op_nodes:
+            if self.res.node_state(ident) == "excluded":      # final de rama: ya se eligió la otra opción
+                return False
             self.res.op_nodes.add(ident)
             return True
         if kind == "reward":
@@ -101,6 +103,7 @@ class UpgradeManager:
                 children = [U.OPERATOR_BONUSES[n]["name"] for n, s in U.OPERATOR_TREE.items() if s["requires"] == node]
                 nodes[U.OPERATOR_BONUSES[node]["name"]] = {
                     "name": U.OPERATOR_BONUSES[node]["name"], "label": spec["label"], "unlocked": node in self.res.op_nodes,
+                    "excluded": self.res.node_state(node) == "excluded",
                     "cost": {"scrap": spec["cost"], "plasma_core": spec["cores"]}, "bonus": dict(U.OPERATOR_BONUSES[node]["bonus"]),
                     "description": spec["effect"], "parent": U.OPERATOR_BONUSES[spec["requires"]]["name"] if spec["requires"] else None,
                     "children": children}
