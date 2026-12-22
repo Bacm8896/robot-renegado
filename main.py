@@ -65,19 +65,31 @@ ACT1_RESUME = {SubAct.S1_1: GameState.SUB_ACT_1_1, SubAct.S1_2: GameState.SUB_AC
                SubAct.S1_VIAS: GameState.SUB_ACT_1_VIAS, SubAct.S1_SUB: GameState.SUB_ACT_1_SUBESTACION,
                SubAct.S1_3: GameState.SUB_ACT_1_3, SubAct.S1_4: GameState.SUB_ACT_1_4}
 
-TREE_COLUMNS = {"offensive": (640, "RAMA OFENSIVA · Balística"), "survival": (950, "RAMA DE SUPERVIVENCIA · Exotraje")}
-NODE_W, NODE_H, NODE_STEP, NODE_TOP = 300, 62, 70, 268
+TREE_COLUMNS = {"offensive": (640, "OFENSIVA"), "survival": (854, "SUPERVIVENCIA"), "command": (1068, "MANDO")}
+TREE_COLORS = {"offensive": C.MAGENTA, "survival": C.CYAN, "command": (255, 190, 90)}
+NODE_W, NODE_H, NODE_STEP, NODE_TOP = 204, 52, 54, 244     # 3 ramas; la más larga (Supervivencia) tiene 6 filas
+TREE_BOTTOM = NODE_TOP + 5 * NODE_STEP + NODE_H              # 566: debajo, los drones de la Fábrica
 OPS_TOP, OPS_STEP, OPS_H = 244, 62, 58          # tablero de incursiones del Terminal: 5 tarjetas de operación
 
 
 def tree_layout():
-    """Posición de cada nodo del árbol de mejoras: por rama, una cadena (cada nodo cuelga del anterior). Nodos de 62 px:
-    nombre en una línea y efecto en hasta dos, sin recortar."""
+    """Posición de cada nodo del árbol de mejoras: una columna por rama (Ofensiva, Supervivencia y Mando), una fila por
+    nodo en el orden de UNITS.UPGRADES_TREE. Las dos últimas filas de cada rama son su final: se elige una de las dos.
+    Nodos de 52 px: nombre en una línea y el efecto en dos (el coste, al final del efecto; todo entero en la tarjeta)."""
     rects = {}
     for branch, (x, _) in TREE_COLUMNS.items():
         for i, node in enumerate(U.UPGRADES_TREE[branch]):
-            rects[node] = pygame.Rect(x + 6 * i, NODE_TOP + i * NODE_STEP, NODE_W - 6 * i, NODE_H)
+            rects[node] = pygame.Rect(x + 8, NODE_TOP + i * NODE_STEP, NODE_W - 8, NODE_H)
     return rects
+
+
+def fit_px(hud, text, width, size="s"):
+    """`text` recortado con «…» para que quepa en `width` píxeles con la fuente `size` del HUD."""
+    if hud._render(size, text, C.WHITE).get_width() <= width:
+        return text
+    while text and hud._render(size, text + "…", C.WHITE).get_width() > width:
+        text = text[:-1]
+    return text.rstrip() + "…"
 
 
 def wrap_px(hud, text, width, size="s"):
@@ -110,7 +122,7 @@ class InterludeState(State):
         self.selected = U.OPS_ORDER.index(pending[0]) if pending else len(U.OPS_ORDER) - 1   # la siguiente por superar
         self.board_msg = ""
         self.node_rects = tree_layout()
-        self.drone_rects = {name: pygame.Rect(640 + i * 153, 576, 148, 40)
+        self.drone_rects = {name: pygame.Rect(640 + i * 153, TREE_BOTTOM + 26, 148, 40)
                             for i, name in enumerate(U.DRONE_UPGRADES)}   # mejoras permanentes de la Fábrica
         self.tech_rects = {key: pygame.Rect(640 + i * 153, 684, 148, 32)
                            for i, key in enumerate(U.TURRET_TECH)}        # especializaciones de torreta (Tech-Tree)
@@ -122,6 +134,9 @@ class InterludeState(State):
         state = res.node_state(node)
         if state == "owned":
             self.upgrade_msg = f"{spec['label']}: ya la tienes."
+        elif state == "excluded":
+            rival = U.OPERATOR_TREE[res.node_rival(node)]["label"]
+            self.upgrade_msg = f"Final de rama: ya elegiste {rival} (solo una de las dos)."
         elif state == "locked":
             self.upgrade_msg = f"Bloqueada: requiere {U.OPERATOR_TREE[spec['requires']]['label']}."
         elif res.buy_node(node):
@@ -269,26 +284,36 @@ class InterludeState(State):
         spec, state = U.OPERATOR_TREE[node], r.node_state(node)
         scrap, cores = spec["cost"], spec["cores"]
         border = {"owned": C.GREEN, "available": C.YELLOW if r.can_pay(scrap, cores) else C.ORANGE,
-                  "locked": C.DARK_GRAY}[state]
+                  "locked": C.DARK_GRAY, "excluded": C.DARK_GRAY}[state]
         hud.panel(screen, rect, border)
         if state == "available" and rect.collidepoint(mouse):
             pygame.draw.rect(screen, border, rect, 3)
-        if spec["tier"] >= 2:                                                 # conector con su prerrequisito
-            pygame.draw.line(screen, border, (rect.x - 8, rect.y - (NODE_STEP - NODE_H) - 2), (rect.x - 8, rect.centery), 1)
-            pygame.draw.line(screen, border, (rect.x - 8, rect.centery), (rect.x, rect.centery), 1)
+        if spec["requires"] is not None:                                     # conector con su prerrequisito
+            req = self.node_rects[spec["requires"]]
+            x = rect.x - 5
+            pygame.draw.line(screen, border, (x, req.centery), (x, rect.centery), 1)
+            pygame.draw.line(screen, border, (x, rect.centery), (rect.x, rect.centery), 1)
         fg = C.GREEN if state == "owned" else (C.WHITE if state == "available" else C.DARK_GRAY)
-        hud.text(screen, spec["label"], (rect.x + 8, rect.y + 5), "s", fg)       # el nombre entero (cabe en la fila)
-        if state == "owned":
-            hud.text(screen, "COMPRADO", (rect.right - 86, rect.y + 5), "s", C.GREEN)
-            sub, sub_color = spec["effect"], C.GREEN
+        hud.text(screen, fit_px(hud, spec["label"], rect.w - 12), (rect.x + 6, rect.y + 3), "s", fg)
+        if state == "excluded":
+            sub, sub_color = f"Elegiste {U.OPERATOR_TREE[r.node_rival(node)]['label']}", C.DARK_GRAY
         elif state == "locked":
-            sub, sub_color = f"Requiere: {U.OPERATOR_TREE[spec['requires']]['label']} · {cores} núcleos", C.DARK_GRAY
+            sub, sub_color = f"Requiere {U.OPERATOR_TREE[spec['requires']]['label']}", C.DARK_GRAY
+        elif spec.get("choice") and state == "available":
+            sub, sub_color = "Elige 1 de 2: " + spec["effect"], (190, 195, 210)
         else:
-            hud.cost_row(screen, (rect.right - 54, rect.y + 5), scrap, cores, 0,
+            sub, sub_color = spec["effect"], C.GREEN if state == "owned" else (190, 195, 210)
+        cost_w = {"owned": 30, "excluded": 0}.get(state, 12 + hud._render("s", str(cores), C.WHITE).get_width() + 9)
+        lines = wrap_px(hud, sub, rect.w - 12)
+        if len(lines) > 1:                                                   # 2.ª línea: lo que quepa junto al coste
+            lines = [lines[0], fit_px(hud, " ".join(lines[1:]), rect.w - 12 - cost_w)]
+        for i, line in enumerate(lines[:2]):
+            hud.text(screen, line, (rect.x + 6, rect.y + 19 + i * 16), "s", sub_color, shadow=False)
+        if state == "owned":                                                 # abajo a la derecha: OK o el coste
+            hud.text(screen, "OK", (rect.right - 24, rect.y + 35), "s", C.GREEN, shadow=False)
+        elif cost_w:
+            hud.cost_row(screen, (rect.right - cost_w, rect.y + 35), scrap, cores, 0,
                          (r.can_afford(scrap), r.cores >= cores, True))
-            sub, sub_color = spec["effect"], (190, 195, 210)
-        for i, line in enumerate(wrap_px(hud, sub, rect.w - 16)[:2]):            # efecto en hasta dos líneas, sin recortar
-            hud.text(screen, line, (rect.x + 8, rect.y + 23 + i * 18), "s", sub_color, shadow=False)
 
     def draw(self, screen):
         hud, r = self.game.hud, self.game.resources
@@ -313,24 +338,24 @@ class InterludeState(State):
         if status:
             hud.text(screen, " · ".join(status), (60, 205), "s", C.ORANGE)
         hint = self.board_msg or "TABLERO DE INCURSIONES · [1-5] desplegar · ↑/↓ + ENTER · repetibles"
-        hud.text(screen, _clip(hint, 70), (60, 222), "s", C.ORANGE if self.board_msg else C.YELLOW)
+        hud.text(screen, fit_px(hud, hint, 560), (60, 222), "s", C.ORANGE if self.board_msg else C.YELLOW)   # sin pisar el árbol
 
         mouse = pygame.mouse.get_pos()
         self._draw_board(screen, mouse)
 
-        hud.progress_bar.draw(hud, screen, (640, 196), r)
-        hud.text(screen, "MEJORAS DEL OPERADOR · se notan en incursiones", (640, 224), "m", C.CYAN)
-        hud.text(screen, "DRONES DE LA FÁBRICA · mejoras permanentes", (640, 558), "s", C.CYAN)
+        hud.progress_bar.draw(hud, screen, (640, 166), r)
+        hud.text(screen, "ÁRBOL · Operador: incursiones · Mando: mapas", (640, 190), "m", C.CYAN)
+        hud.text(screen, "DRONES DE LA FÁBRICA · mejoras permanentes", (640, TREE_BOTTOM + 8), "s", C.CYAN)
         for branch, (x, title) in TREE_COLUMNS.items():
-            hud.text(screen, title, (x, 250), "s", C.MAGENTA if branch == "offensive" else C.CYAN)
+            hud.text(screen, title, (x + 8, 222), "s", TREE_COLORS[branch])
         for node, rect in self.node_rects.items():
             self._draw_node(screen, node, rect, mouse)
         self._draw_drone_upgrades(screen, mouse)
         self._draw_turret_tech(screen, mouse)
         if self.upgrade_msg:
-            hud.text(screen, _clip(self.upgrade_msg, 70), (640, 622), "s", C.MAGENTA)
+            hud.text(screen, _clip(self.upgrade_msg, 70), (640, 640), "s", C.MAGENTA)
         elif not r.owns("gatillo_automatico"):
-            hud.text(screen, "Mejora: Gatillo Automático para fuego continuo", (640, 622), "s", C.CYAN)
+            hud.text(screen, "Mejora: Gatillo Automático para fuego continuo", (640, 640), "s", C.CYAN)
         hist_y = self.proceed_rect.bottom + 8
         hud.text(screen, "HISTORIAL DE OPERACIONES", (60, hist_y), "s", C.CYAN)
         for i, entry in enumerate(r.history[-3:] or ["(sin registros)"]):              # las 3 últimas

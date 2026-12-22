@@ -39,7 +39,7 @@ class LevelScene(State):
         g = self.game
         self.retried = g.begin_sub_act(self.SUB_ACT)
         self.res = g.resources
-        aura_chassis.apply(self.res)                       # habilidades de las piezas de AURA instaladas
+        aura_chassis.apply(self.res, commander=False)      # habilidades de AURA (la rama de Mando no cuenta: hay Operador)
         combat.FX.clear()
         self.level = self.make_level()
         self.map_rect = pygame.Rect(0, 0, *self.level.size)

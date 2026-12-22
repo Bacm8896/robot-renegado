@@ -4584,7 +4584,10 @@ from main import tree_layout
 rm = ResourceManager()
 rm.metal, rm.cores = 5000, 40
 assert set(U.OPERATOR_TREE) == {"gatillo_automatico", "calibre_perforante", "sobrecarga_balistica",
-                                "impulso_doble", "blindaje_titanio", "celda_vital", "celda_vital_2"}   # Ofensiva 3 y Supervivencia 4
+                                "impulso_doble", "blindaje_titanio", "celda_vital", "celda_vital_2",   # Ofensiva 3 y Supervivencia 4
+                                "cargador_tambor", "culata_reforzada", "nanorreparadores", "servomotores",   # finales: elige una
+                                "linea_montaje", "reciclaje_campo", "red_eficiente",                     # rama de Mando
+                                "hangar_ampliado", "artilleria_pesada"}
 assert rm.node_state("gatillo_automatico") == "available" and rm.node_state("calibre_perforante") == "locked"
 m0, c0 = rm.metal, rm.cores
 assert not rm.buy_node("calibre_perforante") and rm.cores == c0       # bloqueado: falta el prerrequisito
@@ -4607,12 +4610,17 @@ assert rm.node_state("blindaje_titanio") == "available" and not rm.buy_node("bli
 rm.cores = 7
 assert rm.buy_node("blindaje_titanio") and rm.cores == 4 and rm.buy_node("celda_vital") and rm.cores == 0
 assert len(rm.op_nodes) == 6 and rm.player_max_hp == 133 and rm.metal == m0 and rm.ammo_capacity() == 150   # sin bonus de munición
-# los costos coinciden con UNITS (chatarra siempre 0; núcleos 1/3/5 y 1/3/4/6 = 23) y cada nodo cuelga del anterior
-assert sum(s_["cores"] for s_ in U.OPERATOR_TREE.values()) == 23 and "nanoregeneracion" not in U.OPERATOR_TREE
+# los costos coinciden con UNITS (chatarra siempre 0; núcleos 1/3/5+6, 1/3/4/6+7 y 1/3/5+7 = 52 con una opción por final);
+# cada nodo cuelga del anterior y las dos últimas de cada rama cuelgan del mismo nodo (elige una)
+assert sum(s_["cores"] for s_ in U.OPERATOR_TREE.values()) == 52 + 6 + 7 + 7 and "nanoregeneracion" not in U.OPERATOR_TREE
 for br, nodes in U.UPGRADES_TREE.items():
-    assert [U.OPERATOR_TREE[n]["cores"] for n in nodes] == {"offensive": [1, 3, 5], "survival": [1, 3, 4, 6]}[br]
+    assert [U.OPERATOR_TREE[n]["cores"] for n in nodes] == {"offensive": [1, 3, 5, 6, 6], "survival": [1, 3, 4, 6, 7, 7],
+                                                           "command": [1, 3, 5, 7, 7]}[br]
     assert all(U.OPERATOR_TREE[n]["branch"] == br for n in nodes)
-    assert [U.OPERATOR_TREE[n]["requires"] for n in nodes] == [None] + nodes[:-1]
+    chain, (end_a, end_b) = nodes[:-2], nodes[-2:]
+    assert [U.OPERATOR_TREE[n]["requires"] for n in chain] == [None] + chain[:-1]
+    assert U.OPERATOR_TREE[end_a]["requires"] == U.OPERATOR_TREE[end_b]["requires"] == chain[-1]
+    assert rm.node_rival(end_a) == end_b and rm.node_rival(end_b) == end_a and rm.node_rival(chain[-1]) is None
 for node, spec in U.OPERATOR_TREE.items():
     assert rm.node_cost(node) == (0, spec["cores"]) and spec["cost"] == 0 and (spec["tier"] == 1) == (spec["requires"] is None)
 snap_u = rm.snapshot()
@@ -4632,7 +4640,11 @@ game.resources.metal, game.resources.cores = 1000, 13
 game.machine.transition(GameState.ACT_2_BASE)
 term = screens[GameState.ACT_2_BASE]
 layout = tree_layout()
-assert set(layout) == set(U.OPERATOR_TREE) and len({(r_.x, r_.y) for r_ in layout.values()}) == 7
+assert set(layout) == set(U.OPERATOR_TREE) and len({(r_.x, r_.y) for r_ in layout.values()}) == len(U.OPERATOR_TREE)
+from main import TREE_BOTTOM
+assert all(r_.right <= C.WINDOW_WIDTH and r_.bottom <= TREE_BOTTOM for r_ in layout.values())   # sobre los drones de la Fábrica
+assert all(d_.top > TREE_BOTTOM + 20 for d_ in term.drone_rects.values())
+assert not any(a_.colliderect(b_) for i_, a_ in enumerate(layout.values()) for b_ in list(layout.values())[i_ + 1:])
 assert term.node_rects == layout
 
 
@@ -4658,10 +4670,74 @@ pl.apply_upgrades(game.resources)
 assert pl.automatic_fire and abs(pl.shoot_cooldown - 0.12) < 1e-9 and pl.bullet_damage == 20 and pl.bullet_pierce == 2
 assert pl.dash_charges_max == 2 and pl.flat_armor == 4 and pl.capacity == 150
 assert pl.regen_delay == C.PLAYER_REGEN_DELAY and pl.regen_mult == 1.0          # sin B3
+# final de rama (elige una): Cargador de Tambor o Culata Reforzada; comprar una descarta la otra
+game.resources.cores = 6
+click_node("culata_reforzada")
+assert game.resources.owns("culata_reforzada") and game.resources.cores == 0
+assert game.resources.node_state("cargador_tambor") == "excluded"
+game.resources.cores = 6
+click_node("cargador_tambor")
+assert not game.resources.owns("cargador_tambor") and game.resources.cores == 6 and "ya elegiste" in term.upgrade_msg
+game.machine.draw(game.screen)                                        # dibuja también la opción descartada
+pl.apply_upgrades(game.resources)
+assert pl.melee_damage == 50 and pl.melee_knockback == 90 and pl.capacity == 150
 game.machine.transition(GameState.MENU)
 game.resources.op_nodes.add("impulso_doble")
 game.machine.transition(GameState.SUB_ACT_1_2)
 assert screens[GameState.SUB_ACT_1_2].player.dash_charges_max == 2    # también en el Acto 1
+
+# =============================================================================
+print("== Rama de Mando del árbol: Fábrica, chatarra, energía y final a elegir (solo en modo Comandante) ==")
+from src.managers.resource_manager import CampaignRun as _CRm
+_CR_migrate = _CRm.migrate_op_nodes
+from src.entities import enemy as _enemy_mod, factory as _factory_mod
+from src.entities.building import Building as _Bld
+from src.mechanics import command_tree as _cmd
+assert U.COMMAND_EFFECTS == {"factory_time_mult": 0.75, "scrap_mult": 1.25, "turret_energy_mult": 0.80,
+                             "hangar_drones": 2, "turret_damage": 0.15}
+rmc = ResourceManager()
+assert rmc.node_state("linea_montaje") == "available" and rmc.node_state("reciclaje_campo") == "locked"
+rmc.cores = 16
+for node_ in ("linea_montaje", "reciclaje_campo", "red_eficiente", "artilleria_pesada"):
+    assert rmc.buy_node(node_), node_
+assert rmc.cores == 0 and rmc.node_state("hangar_ampliado") == "excluded"
+_cmd.apply(rmc, commander=False)                                      # escenas del Operador: todo a su valor base
+assert _factory_mod.COMMAND == {"time_mult": 1.0, "extra_drones": 0} and _enemy_mod.SCRAP_MULT["value"] == 1.0
+assert _Bld.energy_mult == 1.0 and _Bld.command_boost == 0.0
+_cmd.apply(rmc)
+assert _factory_mod.COMMAND == {"time_mult": 0.75, "extra_drones": 0} and _enemy_mod.SCRAP_MULT["value"] == 1.25
+assert _Bld.energy_mult == 0.80 and _Bld.command_boost == 0.15
+tw_, ba_ = _Bld("tower", (0, 0)), _Bld("balista", (0, 0))
+assert (tw_.energy_cost, tw_.energy_draw(), ba_.energy_cost, ba_.energy_draw()) == (5, 4, 12, 10)   # el coste base no cambia
+assert _Bld("pylon", (0, 0)).energy_draw() == 1                       # solo las torretas
+fab_ = _factory_mod.Factory((0, 0))
+assert fab_.build_total == 15.0 and fab_.build_left == 15.0 and fab_.production_total == 7.5
+import random as _rnd_cmd
+_r1, _r2 = _rnd_cmd.Random(5), _rnd_cmd.Random(5)
+_cmd.apply(rmc, commander=False)
+base_drops = [_enemy_mod.roll_drop("tank", _r1) for _ in range(40)]
+_cmd.apply(rmc)
+more_drops = [_enemy_mod.roll_drop("tank", _r2) for _ in range(40)]
+assert [int(v_ * 1.25 + 0.5) for v_ in base_drops] == more_drops and sum(more_drops) > sum(base_drops)
+rmc.op_nodes.discard("artilleria_pesada"); rmc.op_nodes.add("hangar_ampliado")
+_cmd.apply(rmc)
+assert _factory_mod.drones_per_factory() == 10 and _Bld.command_boost == 0.0
+assert _CR_migrate(["linea_montaje", "reciclaje_campo", "red_eficiente", "hangar_ampliado", "artilleria_pesada"]) == (
+    {"linea_montaje", "reciclaje_campo", "red_eficiente", "hangar_ampliado"}, 7)
+# en un mapa (modo Comandante) los efectos están puestos; en el Acto 1 vuelven a su valor base
+a2 = new_act2(game, metal=2000, before=lambda r_: r_.op_nodes.update({"linea_montaje", "reciclaje_campo", "red_eficiente",
+                                                                       "hangar_ampliado"}))
+assert _factory_mod.COMMAND["time_mult"] == 0.75 and _Bld.energy_mult == 0.80 and _factory_mod.drones_per_factory() == 10
+assert build(a2, "pylon", (520, 600)) and build(a2, "tower", (600, 660))
+a2.grid.update()
+step(game, 2)
+tw2_ = next(iter(a2.world.towers))
+assert tw2_.energized and a2.res.energy == 1 + 4                        # pilón 1 + torreta 4 (antes 5)
+game.machine.transition(GameState.MENU)
+game.machine.transition(GameState.SUB_ACT_1_2)
+assert _factory_mod.COMMAND["time_mult"] == 1.0 and _Bld.energy_mult == 1.0 and _enemy_mod.SCRAP_MULT["value"] == 1.0
+_cmd.apply(None)                                                       # sin recursos: todo a su valor base
+assert _factory_mod.drones_per_factory() == U.DRONES_PER_FACTORY
 
 # =============================================================================
 print("== Carroñero Hostil: sabotea pilones (apagón en cascada) ==")
@@ -7693,12 +7769,16 @@ from src.entities.building import Compuerta
 from src.ui.hud import OperatorTreeUI
 um = UpgradeManager()
 tree_ = um.upgrade_tree
-assert set(tree_) == {"OFENSIVA", "SUPERVIVENCIA", "RECOMPENSAS"} and len(tree_["OFENSIVA"]) == 3 and len(tree_["SUPERVIVENCIA"]) == 4
-assert len(tree_["RECOMPENSAS"]) == 10 and len(U.OPERATOR_TREE) == 7 and len(U.OPERATOR_BONUSES) == 7
+assert set(tree_) == {"OFENSIVA", "SUPERVIVENCIA", "MANDO", "RECOMPENSAS"} and len(tree_["OFENSIVA"]) == 5
+assert len(tree_["SUPERVIVENCIA"]) == 6 and len(tree_["MANDO"]) == 5
+assert len(tree_["RECOMPENSAS"]) == 10 and len(U.OPERATOR_TREE) == 16 and len(U.OPERATOR_BONUSES) == 16
 assert not tree_["OFENSIVA"]["Gatillo_Automatico"]["unlocked"] and tree_["OFENSIVA"]["Calibre_Perforante_I"]["parent"] == "Gatillo_Automatico"
 assert tree_["OFENSIVA"]["Gatillo_Automatico"]["children"] == ["Calibre_Perforante_I"]
+assert tree_["OFENSIVA"]["Sobrecarga_Balistica"]["children"] == ["Cargador_Tambor", "Culata_Reforzada"]
+assert tree_["MANDO"]["Red_Eficiente"]["children"] == ["Hangar_Ampliado", "Artilleria_Pesada"]
 assert tree_["SUPERVIVENCIA"]["Impulso_Doble"]["children"] == ["Blindaje_Titanio"] and tree_["SUPERVIVENCIA"]["Blindaje_Titanio"]["children"] == ["Celda_Vital_I"]
-assert tree_["SUPERVIVENCIA"]["Celda_Vital_I"]["children"] == ["Celda_Vital_II"] and tree_["SUPERVIVENCIA"]["Celda_Vital_II"]["children"] == []
+assert tree_["SUPERVIVENCIA"]["Celda_Vital_I"]["children"] == ["Celda_Vital_II"]
+assert tree_["SUPERVIVENCIA"]["Celda_Vital_II"]["children"] == ["Nanorreparadores", "Servomotores"]
 from src.ui.hud import reachable_rewards as _reach
 assert {v_["reward"] for v_ in tree_["RECOMPENSAS"].values() if v_["reward"] in _reach()} == {
     "PLAYER_UPGRADE_1", "PLAYER_UPGRADE_2", "PLAYER_UPGRADE_3", "PLAYER_UPGRADE_4", "PLAYER_UPGRADE_5", "PLAYER_UPGRADE_6",
@@ -7729,7 +7809,7 @@ game.resources.metal, game.resources.cores = 1000, 8
 game.machine.transition(GameState.ACT_2_BASE)
 term = screens[GameState.ACT_2_BASE]
 lay = tree_layout()
-assert max(rc_.bottom for rc_ in lay.values()) < 558 and len({(rc_.x, rc_.y) for rc_ in lay.values()}) == 7
+assert max(rc_.bottom for rc_ in lay.values()) <= 566 and len({(rc_.x, rc_.y) for rc_ in lay.values()}) == len(U.OPERATOR_TREE)
 for k_, rc_ in lay.items():                                                             # ningún nodo pisa a otro
     assert not any(rc_.colliderect(o_) for j_, o_ in lay.items() if j_ != k_), k_
 for node_ in ("celda_vital", "blindaje_titanio", "impulso_doble", "blindaje_titanio", "celda_vital"):

@@ -15,6 +15,13 @@ from src.ui import structure_art as art
 
 
 AURA_BOOST = {"speed": 0.0}      # pieza 5/6 del chasis de AURA: +% de velocidad de los drones de Fábrica (aura_chassis)
+# Rama de Mando (command_tree): Línea de Montaje (x0,75 a fabricar y desplegar) y Hangar Ampliado (+2 drones por Fábrica)
+COMMAND = {"time_mult": 1.0, "extra_drones": 0}
+
+
+def drones_per_factory():
+    """Drones vivos que sostiene cada Fábrica operativa: 8, o 10 con el Hangar Ampliado."""
+    return U.DRONES_PER_FACTORY + COMMAND["extra_drones"]
 
 
 def drone_stats(drone_type, upgrades=(), rewards=None):
@@ -42,7 +49,7 @@ def fleet_count(world):
 
 def fleet_capacity(world):
     """Máximo de drones vivos: 8 por cada Fábrica operativa."""
-    return U.DRONES_PER_FACTORY * sum(1 for f in world.factories if f.alive() and getattr(f, "operational", False))
+    return drones_per_factory() * sum(1 for f in world.factories if f.alive() and getattr(f, "operational", False))
 
 
 def explorer_cap(world):
@@ -69,10 +76,12 @@ class Factory(Building):
     def __init__(self, pos):
         super().__init__("fabrica", pos)
         spec = self.stats
-        self.build_left = spec["build_time"]         # segundos de ensamblaje antes de poder fabricar
+        self.build_total = spec["build_time"] * COMMAND["time_mult"]   # Línea de Montaje: 15 s en vez de 20
+        self.build_left = self.build_total           # segundos de ensamblaje antes de poder fabricar
         self.production_queue = []                   # tipos en espera
         self.current_production = None               # tipo que se fabrica ahora
         self.production_time_left = 0.0
+        self.production_total = self.stats["production_time"] * COMMAND["time_mult"]
         self.drones = []                             # drones fabricados (vivos o caídos)
         self.energy_cost = 0                         # solo consume mientras fabrica
         self.upgrades = set()                        # mejoras permanentes compradas (las fija la escena)
@@ -110,7 +119,7 @@ class Factory(Building):
     def fleet_capacity(self):
         """Capacidad de toda la flota (8 por fábrica operativa); sin mundo, la de esta fábrica sola."""
         if self.world is None:
-            return U.DRONES_PER_FACTORY if self.operational else 0
+            return drones_per_factory() if self.operational else 0
         return fleet_capacity(self.world)
 
     @property
@@ -190,7 +199,8 @@ class Factory(Building):
             return
         if self.current_production is None and self.production_queue and not self.at_limit:
             self.current_production = self.production_queue.pop(0)
-            self.production_time_left = self.stats["production_time"]
+            self.production_total = self.stats["production_time"] * COMMAND["time_mult"]   # Línea de Montaje: 7,5 s
+            self.production_time_left = self.production_total
         if self.waiting:                                            # terminado: espera hueco sin gastar energía
             self.energy_cost = 0
             if self.create_drone(self.current_production):
@@ -209,6 +219,6 @@ class Factory(Building):
 
     def draw_dynamic(self, surface, screen_rect, offset):
         t = art.now()
-        art.draw_factory_status(surface, screen_rect, t, self.build_left / self.stats["build_time"],
-                                (1 - self.production_time_left / self.stats["production_time"]) if self.current_production else None,
+        art.draw_factory_status(surface, screen_rect, t, self.build_left / max(0.01, self.build_total),
+                                (1 - self.production_time_left / max(0.01, self.production_total)) if self.current_production else None,
                                 self.current_production, len(self.production_queue), self.active)

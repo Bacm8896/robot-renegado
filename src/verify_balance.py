@@ -93,9 +93,24 @@ GAME_BIBLE = {
         "blindaje_titanio": ("survival", 2, 0, 3, "impulso_doble"),
         "celda_vital": ("survival", 3, 0, 4, "blindaje_titanio"),
         "celda_vital_2": ("survival", 4, 0, 6, "celda_vital"),
+        "cargador_tambor": ("offensive", 4, 0, 6, "sobrecarga_balistica"),       # final de Ofensiva: elige una
+        "culata_reforzada": ("offensive", 4, 0, 6, "sobrecarga_balistica"),
+        "nanorreparadores": ("survival", 5, 0, 7, "celda_vital_2"),              # final de Supervivencia: elige una
+        "servomotores": ("survival", 5, 0, 7, "celda_vital_2"),
+        "linea_montaje": ("command", 1, 0, 1, None),                             # rama de Mando (modo Comandante)
+        "reciclaje_campo": ("command", 2, 0, 3, "linea_montaje"),
+        "red_eficiente": ("command", 3, 0, 5, "reciclaje_campo"),
+        "hangar_ampliado": ("command", 4, 0, 7, "red_eficiente"),                # final de Mando: elige una
+        "artilleria_pesada": ("command", 4, 0, 7, "red_eficiente"),
     },
+    "tree_choices": {"offensive_end": ("cargador_tambor", "culata_reforzada"),
+                     "survival_end": ("nanorreparadores", "servomotores"),
+                     "command_end": ("hangar_ampliado", "artilleria_pesada")},
     "effects": {"rifle_damage_tier2": 16, "rifle_damage_tier3": 20, "rifle_pierce_tier2": 2, "overload_cooldown": 0.12,
-                "dash_charges": 2, "flat_armor": 4, "extra_blocks": 1},
+                "dash_charges": 2, "flat_armor": 4, "extra_blocks": 1, "drum_ammo": 60, "melee_damage": 50,
+                "melee_knockback": 90, "regen_mult": 1.5, "speed_bonus": 40},
+    "command": {"factory_time_mult": 0.75, "scrap_mult": 1.25, "turret_energy_mult": 0.80, "hangar_drones": 2,
+                "turret_damage": 0.15},
     "player": {"hp_base": 100, "speed": 300, "ammo_capacity": 150, "ammo_per_mag": 50, "shoot_range": 270,
                "shoot_damage": 12, "shoot_cooldown": 0.15, "shoot_speed": 600, "reload_time": 0.8, "melee_range": 70,
                "melee_damage": 25, "melee_cooldown": 0.4, "melee_knockback": 50,
@@ -290,6 +305,14 @@ def verify():
     _cmp(problems, "UNITS.UPGRADES_TREE (nodos listados)", sorted(listed), sorted(B["tree"]))
     for key, want in B["effects"].items():
         _cmp(problems, f"UNITS.OPERATOR_EFFECTS[{key}]", U.OPERATOR_EFFECTS[key], want)
+    for key, want in B["command"].items():
+        _cmp(problems, f"UNITS.COMMAND_EFFECTS[{key}]", U.COMMAND_EFFECTS[key], want)
+    groups = {}
+    for node, spec in U.OPERATOR_TREE.items():
+        if spec.get("choice"):
+            groups.setdefault(spec["choice"], []).append(node)
+    _cmp(problems, "UNITS.OPERATOR_TREE: finales de rama (elige una de dos)",
+         {g: tuple(sorted(n)) for g, n in groups.items()}, {g: tuple(sorted(n)) for g, n in B["tree_choices"].items()})
     for key, want in B["player"].items():
         _cmp(problems, f"UNITS.PLAYER_STATS.{key}", U.PLAYER_STATS[key], want)
     pl_hb = Player((0, 0), 800, 600)                            # la clase lee la hitbox y la regeneración de UNITS
@@ -399,17 +422,23 @@ def verify():
     fx = B["effects"]
     rm = ResourceManager()
     rm.metal, rm.cores = 10 ** 6, 100
-    _cmp(problems, "Árbol: Ofensiva de 3 nodos y Supervivencia de 4 (Celda Vital I y II)",
-         {br: len(nodes) for br, nodes in U.UPGRADES_TREE.items()}, {"offensive": 3, "survival": 4})
-    _cmp(problems, "Árbol: sin chatarra en ningún nodo", [U.OPERATOR_TREE[n]["cost"] for n in U.OPERATOR_TREE], [0] * 7)
+    _cmp(problems, "Árbol: Ofensiva 3+2, Supervivencia 4+2 y Mando 3+2 (las dos últimas de cada rama: elige una)",
+         {br: len(nodes) for br, nodes in U.UPGRADES_TREE.items()}, {"offensive": 5, "survival": 6, "command": 5})
+    _cmp(problems, "Árbol: sin chatarra en ningún nodo", [U.OPERATOR_TREE[n]["cost"] for n in U.OPERATOR_TREE],
+         [0] * len(B["tree"]))
     rm_lock = ResourceManager()
     rm_lock.cores = 50
     _cmp(problems, "Árbol: un nodo no se compra sin su prerrequisito",
          (rm_lock.buy_node("sobrecarga_balistica"), rm_lock.buy_node("celda_vital"), rm_lock.cores), (False, False, 50))
+    second = {pair[1] for pair in B["tree_choices"].values()}      # la otra opción de cada final queda descartada
     for node in B["tree"]:
-        _cmp(problems, f"Árbol: comprar {node}", rm.buy_node(node), True)
-    _cmp(problems, "Árbol: coste total en Núcleos (1+3+5 y 1+3+4+6 = 23)", 100 - rm.cores, 23)
-    _cmp(problems, "Árbol: comprar de nuevo no cobra", (rm.buy_node("impulso_doble"), rm.cores), (False, 77))
+        if node not in second:
+            _cmp(problems, f"Árbol: comprar {node}", rm.buy_node(node), True)
+    _cmp(problems, "Árbol: coste en Núcleos (1+3+5+6, 1+3+4+6+7 y 1+3+5+7 = 52)", 100 - rm.cores, 52)
+    _cmp(problems, "Árbol: comprar de nuevo no cobra", (rm.buy_node("impulso_doble"), rm.cores), (False, 48))
+    for a, b in B["tree_choices"].values():
+        _cmp(problems, f"Árbol: elegida {a}, {b} queda descartada", (rm.node_state(b), rm.buy_node(b), rm.cores),
+             ("excluded", False, 48))
     _cmp(problems, "Árbol: Nanoregeneración retirada", "nanoregeneracion" in U.OPERATOR_TREE, False)
     _cmp(problems, "Recompensa de asalto con nombre propio (no choca con la mejora del Terminal)",
          U.REWARD_DEFINITIONS["DRONE_UPGRADE_ATTACK"]["name"], "Cañón Pesado de Asalto")
@@ -421,9 +450,25 @@ def verify():
     _cmp(problems, "Player (árbol completo).bullet_pierce", pl.bullet_pierce, fx["rifle_pierce_tier2"])
     _cmp(problems, "Player (árbol completo).dash_charges_max", pl.dash_charges_max, fx["dash_charges"])
     _cmp(problems, "Player (árbol completo).flat_armor", pl.flat_armor, fx["flat_armor"])
-    _cmp(problems, "Player (árbol completo): regeneración base (sin Nanoregeneración)", (pl.regen_delay, pl.regen_mult),
-         (B["player"]["regen_delay"], 1.0))
-    _cmp(problems, "Player (árbol completo).capacity (sin bonus de árbol)", pl.capacity, B["player"]["ammo_capacity"])
+    _cmp(problems, "Player (árbol completo): Nanorreparadores x1,5 a la regeneración", (pl.regen_delay, pl.regen_mult),
+         (B["player"]["regen_delay"], fx["regen_mult"]))
+    _cmp(problems, "Player (árbol completo).capacity (Cargador de Tambor +60)", pl.capacity,
+         B["player"]["ammo_capacity"] + fx["drum_ammo"])
+    _cmp(problems, "Player (árbol completo): golpe y velocidad base (eligió las otras opciones)",
+         (pl.melee_damage, pl.melee_knockback, pl.speed), (B["player"]["melee_damage"], B["player"]["melee_knockback"],
+                                                          B["player"]["speed"]))
+    rm_b = ResourceManager()
+    rm_b.op_nodes.update({"culata_reforzada", "servomotores"})
+    pl_b = Player((0, 0), 100, 100)
+    pl_b.apply_upgrades(rm_b)
+    _cmp(problems, "Player (Culata Reforzada y Servomotores): golpe 50, empuje 90, velocidad 340, munición 150",
+         (pl_b.melee_damage, pl_b.melee_knockback, pl_b.speed, pl_b.capacity, pl_b.regen_mult),
+         (fx["melee_damage"], fx["melee_knockback"], B["player"]["speed"] + fx["speed_bonus"], B["player"]["ammo_capacity"],
+          1.0))
+    _cmp(problems, "Árbol: partida guardada con las dos opciones de un final conserva la primera y devuelve la otra",
+         _CR4.migrate_op_nodes(["sobrecarga_balistica", "calibre_perforante", "gatillo_automatico", "cargador_tambor",
+                                "culata_reforzada"]),
+         ({"gatillo_automatico", "calibre_perforante", "sobrecarga_balistica", "cargador_tambor"}, 6))
     _cmp(problems, "Player (árbol completo): Celda Vital I y II = 5 bloques (166 HP)",
          (pl.health_blocks, pl.max_hp), (B["player"]["health_blocks"] + 2 * fx["extra_blocks"], 166))
     rm_c1 = ResourceManager()
@@ -490,7 +535,7 @@ def verify():
     _cmp(problems, "Árbol completo: antes de 3,0 s no regenera", pl.hp, 50.0)
     pl.since_hit = 3.0
     pl._regenerate(1.0)
-    _cmp(problems, "Árbol completo: desde 3,0 s, 5 + 2,5 HP/s (bloques de 33,2)", pl.hp, 57.5)
+    _cmp(problems, "Árbol completo: desde 3,0 s, (5 + 2,5) x 1,5 HP/s con Nanorreparadores", pl.hp, 50.0 + 7.5 * fx["regen_mult"])
     pl_base.aura_regen = True
     pl_base.hp = 50.0
     pl_base.since_hit = 2.9
@@ -507,9 +552,10 @@ def verify():
     _cmp(problems, "Botiquín: devuelve un bloque perdido", (pl_base.use_medkit(), round(pl_base.hp, 3)), (True, round(200 / 3, 3)))
     # persistencia en CampaignRun (sin romper partidas antiguas)
     saved_ = rm.campaign_run.to_dict()
-    _cmp(problems, "CampaignRun.to_dict: op_nodes serializable", (sorted(saved_["op_nodes"]) == sorted(B["tree"]),
+    bought_ = set(B["tree"]) - second                               # el árbol entero, con una opción por final
+    _cmp(problems, "CampaignRun.to_dict: op_nodes serializable", (sorted(saved_["op_nodes"]) == sorted(bought_),
                                                                   bool(_json.dumps(saved_))), (True, True))
-    _cmp(problems, "CampaignRun: op_nodes ida y vuelta", _CR4.from_dict(saved_).op_nodes, set(B["tree"]))
+    _cmp(problems, "CampaignRun: op_nodes ida y vuelta", _CR4.from_dict(saved_).op_nodes, bought_)
     _cmp(problems, "CampaignRun.from_dict sin op_nodes (partida antigua)", _CR4.from_dict({}).op_nodes, set())
     old_ = _CR4.from_dict({"op_nodes": ["disparador_automatico", "modulo_iman", "cadencia_extrema", "inventado"]})
     _cmp(problems, "Partida del árbol anterior: Disparador -> Gatillo; el resto, devuelto en Núcleos (3 + 3)",
@@ -658,7 +704,8 @@ def verify():
     um_ = UpgradeManager()
     um_.unlock_node("Blindaje_Titanio")
     _cmp(problems, "UpgradeManager: bonus de Blindaje de Titanio", um_.get_bonus("flat_armor"), fxb["flat_armor"])
-    _cmp(problems, "UpgradeManager: categorías", sorted(um_.upgrade_tree), ["OFENSIVA", "RECOMPENSAS", "SUPERVIVENCIA"])
+    _cmp(problems, "UpgradeManager: categorías", sorted(um_.upgrade_tree),
+         ["MANDO", "OFENSIVA", "RECOMPENSAS", "SUPERVIVENCIA"])
     um_.unlock_node("Regen_Enhanced")                                           # el reward de regeneración sigue ahí
     pl_r = Player((0, 0), 800, 600)
     pl_r.apply_upgrades(um_.res)

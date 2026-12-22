@@ -73,6 +73,8 @@ class Building(GameSprite):
     repairable = True
     damage_boost = 0.0                            # premio «Munición incendiaria»: +% de daño de las torretas (solo el mapa)
     aura_boost = 0.0                              # pieza 2/6 del chasis de AURA: +% de daño de las torretas (aura_chassis)
+    command_boost = 0.0                           # rama de Mando, Artillería Pesada: +% de daño de las torretas (command_tree)
+    energy_mult = 1.0                             # rama de Mando, Red Eficiente: consumo de las torretas (command_tree)
     _destroyed = False                            # True tras kill(): ya no recibe daño ni vuelve a avisar
     art_style = None                              # "reactor": núcleo rediseñado del 1.3 (solo cambia el dibujo)
 
@@ -147,6 +149,12 @@ class Building(GameSprite):
         return Building.LABELS[self.building_type]
 
     # --- mejoras del muro: Reforzado (nivel 2) y Electrificado (nivel 3) ---
+    def energy_draw(self):
+        """Energía que pide a la red: su consumo, con la Red Eficiente (rama de Mando) aplicada a las torretas."""
+        if Building.energy_mult != 1.0 and self.building_type in TURRETS and self.energy_cost > 0:
+            return max(1, int(self.energy_cost * Building.energy_mult + 0.5))
+        return self.energy_cost
+
     def wall_upgrade(self):
         """Especificación de la siguiente mejora del muro (dict de UNITS.WALL_LEVELS) o None."""
         if self.building_type != "wall":
@@ -413,7 +421,7 @@ class Building(GameSprite):
     @property
     def hit_damage(self):
         """Daño real de cada impacto: el de la torreta más el bonus del mapa (premio «Munición incendiaria») y el de AURA."""
-        return self.damage * (1 + Building.damage_boost + Building.aura_boost)
+        return self.damage * (1 + Building.damage_boost + Building.aura_boost + Building.command_boost)
 
     def _tesla_arc(self, primary, cands):
         """Arco que salta entre `jumps` enemigos cercanos: daño a cada uno y aturdimiento (-40% movimiento 0.3 s)."""

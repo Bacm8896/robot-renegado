@@ -50,7 +50,7 @@ class Player(GameSprite):
         self.aura_regen = False           # AURA en el traje: +4 HP/s tras 3 s sin daño (lo fija apply_upgrades)
         self.regen_rate = 0.0             # HP/s extra de la mejora de recompensa de regeneración, sobre la de AURA
         self.regen_delay = C.PLAYER_REGEN_DELAY            # s sin recibir daño antes de regenerar (B3 Nanoregeneración: 1,8)
-        self.regen_mult = 1.0                              # multiplicador de la tasa de regeneración (hoy ningún nodo lo cambia)
+        self.regen_mult = 1.0                              # multiplicador de la tasa de regeneración (Nanorreparadores: x1,5)
         self.health_blocks = C.PLAYER_HEALTH_BLOCKS        # bloques de vida (Celda Vital I: 4 · Celda Vital II: 5)
         self.vision_bonus = 0             # px extra de visión de la Visión Táctica (reward)
         self.dead = False
@@ -278,14 +278,18 @@ class Player(GameSprite):
         self.dash_recharge = [t for t in self.dash_recharge][:self.dash_charges_max]
         self.health_blocks = C.PLAYER_HEALTH_BLOCKS + res.extra_health_blocks()
         self.regen_delay = C.PLAYER_REGEN_DELAY
-        self.regen_mult = 1.0
+        self.regen_mult = fx["regen_mult"] if res.owns("nanorreparadores") else 1.0      # B5a Nanorreparadores
         self.aura_regen = bool(res.aura_linked)                 # AURA en el traje (desde el 1.2): regeneración base
+        heavy = res.owns("culata_reforzada")                    # A4b Culata Reforzada: golpe y empuje
+        self.melee_damage = fx["melee_damage"] if heavy else C.PLAYER_MELEE_DAMAGE
+        self.melee_knockback = fx["melee_knockback"] if heavy else C.PLAYER_MELEE_KNOCKBACK
 
     def refresh_rewards(self, res, heal=True):
         """Mejoras de recompensa (Prioridad 4): velocidad, reducción de daño, regeneración, visión, vida y munición máximas.
         Se llama al desplegar (apply_upgrades) y al desbloquear un reward en pleno combate (sin rellenar nada)."""
         rw = res.reward_tracker
-        self.speed = C.PLAYER_SPEED + rw.player_bonus("speed")
+        servo = U.OPERATOR_EFFECTS["speed_bonus"] if res.owns("servomotores") else 0   # B5b Servomotores
+        self.speed = C.PLAYER_SPEED + rw.player_bonus("speed") + servo
         self.armor_reduction = round(rw.player_bonus("damage_reduction"), 6)    # el tope se aplica en damage_reduction
         self.regen_rate = rw.player_bonus("regen_rate")
         self.vision_bonus = rw.player_bonus("vision_range")

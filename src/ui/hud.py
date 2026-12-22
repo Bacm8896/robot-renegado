@@ -37,7 +37,8 @@ def reachable_rewards():
 class OperatorTreeUI:
     """Árbol del Operador de solo lectura (tecla T en el Acto 2): nodos comprados, rewards y lo que falta."""
 
-    COLUMNS = (("OFENSIVA", (0, 255, 200)), ("SUPERVIVENCIA", (120, 200, 255)), ("RECOMPENSAS", (255, 200, 80)))
+    COLUMNS = (("OFENSIVA", (0, 255, 200)), ("SUPERVIVENCIA", (120, 200, 255)), ("MANDO", (255, 170, 90)),
+               ("RECOMPENSAS", (255, 200, 80)))
 
     def draw(self, hud, surface, manager):
         tree = manager.upgrade_tree
@@ -45,7 +46,8 @@ class OperatorTreeUI:
         pygame.draw.rect(surface, (6, 12, 18), panel)                       # fondo opaco: se lee sobre cualquier escena
         hud.panel(surface, panel, C.CYAN)
         hud.text(surface, "ÁRBOL DEL OPERADOR · T cierra", (panel.x + 16, panel.y + 8), "m", C.CYAN)
-        col_w = (panel.w - 32) // 3
+        col_w = (panel.w - 32) // len(self.COLUMNS)
+        clip = max(12, (col_w - 30) // 9)                                   # caracteres del efecto que caben en la columna
         for ci, (cat, color) in enumerate(self.COLUMNS):
             x, y = panel.x + 16 + ci * col_w, panel.y + 44
             nodes = tree[cat]
@@ -58,8 +60,9 @@ class OperatorTreeUI:
             for info in nodes.values():
                 on = info["unlocked"]
                 label = info.get("label", info["name"])
-                hud.text(surface, f"{'[x]' if on else '[ ]'} {label}", (x, y), "s", C.GREEN if on else (150, 150, 150))
-                hud.text(surface, (info["description"][:38]), (x + 22, y + 15), "s", (120, 190, 130) if on else (95, 95, 95),
+                mark = "[x]" if on else ("[-]" if info.get("excluded") else "[ ]")
+                hud.text(surface, f"{mark} {label}", (x, y), "s", C.GREEN if on else (150, 150, 150))
+                hud.text(surface, (info["description"][:clip]), (x + 22, y + 15), "s", (120, 190, 130) if on else (95, 95, 95),
                          shadow=False)
                 y += 31
 
