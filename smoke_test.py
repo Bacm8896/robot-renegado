@@ -655,9 +655,7 @@ ram_.charges_player = False
 assert ram_._charge_target(Vector2(1, 0)) is None                       # el Ariete del Acto 2 solo embiste estructuras
 ram_.charges_player = True
 ram_.take_damage(99999)
-assert s.ram_down and s.exit_hatch.enabled and len(w.parts) == 1           # lleva una pieza del chasis de AURA
-for part_ in list(w.parts):
-    part_.kill()                                                        # (las pruebas del 1.5 cuentan sus propias piezas)
+assert s.ram_down and s.exit_hatch.enabled and not ram_.carries_part and len(w.parts) == 0   # sin pieza: 2 en el Acto 1
 teleport(s, s.exit_hatch.pos + Vector2(0, 50))
 step(game, 1)
 press(game, pygame.K_e)

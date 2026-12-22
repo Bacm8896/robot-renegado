@@ -430,7 +430,6 @@ class SubSubestacionState(LevelScene):
         self.blockers.remove(self.door)
         self.ram = self.spawn_enemy("ariete", self.level.marker("ram"), chasing=True)
         self.ram.hp = self.ram.max_hp = U.ACT1_SUBESTACION["ariete_hp"]
-        self.ram.carries_part = True                  # lleva una pieza del chasis de AURA
         self.ram.charges_player = True                # sin estructuras en la sala: embiste al Operador
         self.ram.sight = 2000
         self.ram.hunter = True
