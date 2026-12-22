@@ -47,7 +47,7 @@ from src.mechanics.wave import RenegadeFoundry, WaveManager
 from src.scenes.base_management import BaseManagementState
 from src.scenes.campaign_victory import CampaignVictoryState
 from src.scenes.incursion_scene import IncursionScene
-from src.scenes.act1 import Sub11State, Sub12State, Sub13State, Sub14State
+from src.scenes.act1 import Sub11State, Sub12State, Sub13State, Sub14State, SubSubestacionState, SubViasState
 from src.ui.dialogue_box import DialogueBox
 from src.ui.hints import HintManager
 from src.ui.tooltips import TooltipManager, node_card
@@ -63,6 +63,7 @@ from src.config import UNITS as U
 # =============================================================================
 # Sub-actos del Acto 1 que, al empezar, autoguardan el perfil y son su punto de reanudación
 ACT1_RESUME = {SubAct.S1_1: GameState.SUB_ACT_1_1, SubAct.S1_2: GameState.SUB_ACT_1_2,
+               SubAct.S1_VIAS: GameState.SUB_ACT_1_VIAS, SubAct.S1_SUB: GameState.SUB_ACT_1_SUBESTACION,
                SubAct.S1_3: GameState.SUB_ACT_1_3, SubAct.S1_4: GameState.SUB_ACT_1_4}
 
 TREE_COLUMNS = {"offensive": (640, "RAMA OFENSIVA · Balística"), "survival": (950, "RAMA DE SUPERVIVENCIA · Exotraje")}
@@ -1581,6 +1582,8 @@ class Game:
         for gs, screen in ((GameState.MENU, MainMenuState(self)),
                            (GameState.SUB_ACT_1_1, Sub11State(self)),
                            (GameState.SUB_ACT_1_2, Sub12State(self)),
+                           (GameState.SUB_ACT_1_VIAS, SubViasState(self)),
+                           (GameState.SUB_ACT_1_SUBESTACION, SubSubestacionState(self)),
                            (GameState.SUB_ACT_1_3, Sub13State(self)),
                            (GameState.SUB_ACT_1_4, Sub14State(self)),
                            (GameState.ACT_2_BASE, InterludeState(self)),

@@ -584,6 +584,22 @@ FOUNDRY = {"wall_hp": 160, "turret_hp": 140, "turret_range": 300, "turret_damage
 LIGHT_RAM = {"hp": 260, "trigger": 520, "windup": 0.9, "charge_speed": 560, "stun": 1.1, "contact_damage": 35,
              "rear_mult": 2.0, "front_mult": 0.25, "side_mult": 0.5, "rear_arc": (135, 225), "smoke_below": 0.30}
 
+# --- Sub-actos nuevos del Acto 1 (derivado) -------------------------------------------------------------------
+# Acto 1 con rifle y sin torretas: cada ráfaga de Soldado quita un tercio de la vida, así que pocos Soldados y botiquines
+# a mano (uno en el cuarto de mantenimiento y otro en la estación; en la Subestación, uno por interruptor en línea).
+# 1.3 Las Vías Muertas: túneles del metro a oscuras (solo se ve alrededor del Operador y de las luces de emergencia).
+# En la estación, el vagón de suministros reventado deja montones de chatarra y por la rejilla entran Carroñeros a
+# robarlos; la compuerta del andén tarda "gate_time" s en abrirse desde su consola y mientras tanto llegan refuerzos por
+# el túnel ("reinforcements", uno cada "reinforce_gap" s). Pasada la compuerta, una vía hundida se salta con el Dash.
+ACT1_VIAS = {"light_radius": 280, "lamp_radius": 120, "dark_alpha": 220, "cache_scrap": 40,
+             "pile_scrap": 6, "scavengers": 6, "scavenger_gap": 1.6, "gate_time": 20.0,
+             "reinforcements": ("scout", "scout", "scout"), "reinforce_gap": 4.0}
+# 1.4 La Subestación: 3 interruptores; cada uno se reactiva quedándose "switch_time" s a menos de "switch_radius" px y,
+# al arrancar, atrae su oleada por los accesos oeste y este. Con los 3 en línea, el portón norte cede y entra el primer Ariete
+# (con menos vida que en el Acto 2, porque aquí solo hay rifle), que lleva una pieza del chasis de AURA.
+ACT1_SUBESTACION = {"switch_time": 10.0, "switch_radius": 150, "spawn_gap": 1.2, "ariete_delay": 3.0, "ariete_hp": 520,
+                    "waves": ({"scout": 4}, {"scout": 4, "soldier": 1}, {"scout": 5, "soldier": 1})}
+
 # --- Oleadas (composición base por oleada; Threat Level multiplica los conteos) ---------
 WAVES = {
     "size_multiplier": 1.0,
