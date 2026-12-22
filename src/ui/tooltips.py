@@ -47,12 +47,13 @@ def building_card(btype, scrap, resources=None, energy_free=None):
     """Tarjeta del botón de construcción: costo (⚙ 🔷 ⚡), atributos, función, efectiva vs y acción."""
     from src.entities.building import Building
     stats = Building.STATS[btype]
+    energy = Building.energy_need(btype)                 # con la Red Eficiente (rama de Mando), las torretas piden menos
     afford = (True, True, True)
     if resources is not None:
         afford = (resources.can_afford(scrap), resources.cores >= stats["cores"],
-                  energy_free is None or stats["energy"] <= energy_free)
+                  energy_free is None or energy <= energy_free)
     info = U.TOOLTIPS.get(btype, {})
-    rows = [("cost", scrap, stats["cores"], stats["energy"], afford), ("sep",)]
+    rows = [("cost", scrap, stats["cores"], energy, afford), ("sep",)]
     for line in _stat_lines(stats):
         rows.append(("text", line, C.WHITE))
     rows += [("sep",), ("text", "FUNCIÓN: " + info.get("function", ""), C.WHITE),

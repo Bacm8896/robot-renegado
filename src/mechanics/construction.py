@@ -630,7 +630,7 @@ class ConstructionMixin(BunkerMixin):
         self._sync_energy()
         if btype == "pylon":                                 # aporta +5 y cuesta 1: siempre suma, nunca se bloquea
             return True
-        return Building.STATS[btype]["energy"] <= self.energy_free()
+        return Building.energy_need(btype) <= self.energy_free()
 
     def _try_build(self, mouse_pos):
         btype = self.build_choice
@@ -649,7 +649,7 @@ class ConstructionMixin(BunkerMixin):
             return
         scrap, cores = self._cost(btype), Building.STATS[btype]["cores"]
         if not self._energy_ok(btype):                       # la energía limita las torretas: hacen falta más pilones
-            need = Building.STATS[btype]["energy"]
+            need = Building.energy_need(btype)
             self.energy_warning = 4.0
             self.notify(f"Energía insuficiente: {Building.LABELS[btype]} necesita {need} y quedan {self.energy_free()}. "
                         "Extiende la red con más pilones.", 3)
@@ -743,7 +743,7 @@ class ConstructionMixin(BunkerMixin):
             pygame.draw.rect(screen, color, srect, 2)
         hud = getattr(getattr(self, "game", None), "hud", None)           # estado energético futuro junto al fantasma
         if hud is not None and valid:
-            cost = stats["energy"]
+            cost = Building.energy_need(btype)
             used, cap = self.res.energy, self.res.energy_cap
             if unpowered:
                 label, tint = "SIN RED: quedará apagada", color
