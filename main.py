@@ -1,7 +1,9 @@
 """Robot Renegado - Tower Defense activo + RTS táctico + ARPG ciberpunk (Python / Pygame).
 
 Ejecutar:  python main.py
-"""
+
+Punto de entrada: `Game` registra cada estado del juego en la máquina de estados y lleva los checkpoints y los
+autoguardados. Las escenas viven en src/scenes/."""
 import logging
 import sys
 
@@ -12,35 +14,27 @@ from src.entities.building import Building
 from src.managers.resource_manager import ResourceManager
 from src.managers.state_machine import FIRST_STATE_OF, GameState, StateMachine, SubAct
 from src.mechanics import save_manager as saves
-from src.scenes.main_menu import MainMenuState
-from src.scenes.campaign_menu import CampaignMenuState
-from src.scenes.base_management import BaseManagementState
-from src.scenes.campaign_victory import CampaignVictoryState
-from src.scenes.incursion_scene import IncursionScene
 from src.scenes.act1 import Sub11State, Sub12State, Sub13State, Sub14State, SubSubestacionState, SubViasState
-from src.ui.hints import HintManager
-from src.ui.tooltips import TooltipManager
-from src.ui.hud import HUD
-from src.scenes.endings import RetryState, VictoryState
-from src.scenes.interlude import InterludeState
 from src.scenes.act2 import Act2State
+from src.scenes.base_management import BaseManagementState
+from src.scenes.campaign_menu import CampaignMenuState
+from src.scenes.campaign_victory import CampaignVictoryState
+from src.scenes.endings import RetryState, VictoryState
+from src.scenes.incursion_scene import IncursionScene
+from src.scenes.interlude import InterludeState
+from src.scenes.main_menu import MainMenuState
 from src.scenes.siege_scene import SiegeState
+from src.ui.hints import HintManager
+from src.ui.hud import HUD
+from src.ui.tooltips import TooltipManager
 
 
-# =============================================================================
-# Menu
-# =============================================================================
-# =============================================================================
-# Base Central: terminal tactico (ACT_2_BASE)
-# =============================================================================
 # Sub-actos del Acto 1 que, al empezar, autoguardan el perfil y son su punto de reanudación
 ACT1_RESUME = {SubAct.S1_1: GameState.SUB_ACT_1_1, SubAct.S1_2: GameState.SUB_ACT_1_2,
                SubAct.S1_VIAS: GameState.SUB_ACT_1_VIAS, SubAct.S1_SUB: GameState.SUB_ACT_1_SUBESTACION,
                SubAct.S1_3: GameState.SUB_ACT_1_3, SubAct.S1_4: GameState.SUB_ACT_1_4}
 
-# =============================================================================
-# Juego
-# =============================================================================
+
 class Game:
     def __init__(self):
         pygame.init()
