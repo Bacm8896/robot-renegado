@@ -41,7 +41,7 @@ class OperatorTreeUI:
 
     def draw(self, hud, surface, manager):
         tree = manager.upgrade_tree
-        panel = pygame.Rect(40, 118, C.WINDOW_WIDTH - 80, 380)
+        panel = pygame.Rect(40, 118, C.WINDOW_WIDTH - 80, 400)   # 10 recompensas de los mapas 1-5
         pygame.draw.rect(surface, (6, 12, 18), panel)                       # fondo opaco: se lee sobre cualquier escena
         hud.panel(surface, panel, C.CYAN)
         hud.text(surface, "ÁRBOL DEL OPERADOR · T cierra", (panel.x + 16, panel.y + 8), "m", C.CYAN)

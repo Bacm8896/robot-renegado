@@ -16,6 +16,14 @@ DIFF_LABELS = {"easy": "FÁCIL", "medium": "MEDIA", "hard": "DIFÍCIL", None: "C
 LABEL_COLORS = {"EXTREMO": (235, 90, 255)}      # etiquetas propias de un mapa ("label" en CAMPAIGN_MAPS)
 
 
+def reward_name(rid):
+    """Nombre legible de un premio de mapa. Las piezas de AURA son genéricas (la siguiente que te falte); la del mapa 5 es
+    de reserva, por si se quedó alguna del Acto 1 en el suelo."""
+    if rid == "AURA_PART_6":
+        return "Pieza de AURA de reserva"
+    return "Pieza de AURA" if rid.startswith("AURA_PART") else U.REWARD_DEFINITIONS[rid]["name"]
+
+
 class CampaignMenuState(State):
     ROW_H = 118
     ROW_STEP = 128
@@ -118,7 +126,7 @@ class CampaignMenuState(State):
                     "Premios: +100 chatarra y +1 núcleo por base destruida"]
         cfg = U.CAMPAIGN_MAPS[button["key"]]
         sc = Scenario(button["key"])
-        rewards = ", ".join(r["id"] for r in cfg["rewards"])
+        rewards = ", ".join(reward_name(r["id"]) for r in cfg["rewards"] if r["id"] in U.REWARD_DEFINITIONS)
         unlocks = [Building.LABELS[k] for k, (source, value) in U.STRUCTURE_UNLOCKS.items() if source == "map" and value == button["key"]]
         if unlocks:
             rewards += " · Desbloquea: " + ", ".join(unlocks)

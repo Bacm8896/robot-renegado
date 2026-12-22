@@ -280,8 +280,9 @@ class IncursionScene(LevelScene):
     def _on_enemy_death(self, enemy):
         self.kills += 1
         heavy = enemy.enemy_type in ("tank", "ariete")
-        if self.rng.random() < inc.part_chance(self.inc_level, heavy):
-            self.drop_part(enemy.pos)                      # mayor probabilidad a mayor nivel
+        if self.rng.random() < inc.part_chance(self.inc_level, heavy):   # botín extra (antes, una pieza del chasis de AURA:
+            self.drop_scrap(enemy.pos, U.CHASSIS_SURPLUS["scrap"])      # ahora llegan al ritmo de la campaña)
+            self.drop_core(enemy.pos + Vector2(-14, 10), U.CHASSIS_SURPLUS["cores"])
         self.roll_ammo_drop(enemy.pos, enemy.enemy_type, self.rng)
         self.roll_medkit_drop(enemy.pos, enemy.enemy_type, self.rng)
         cores = roll_core_drop(enemy.enemy_type, self.rng)

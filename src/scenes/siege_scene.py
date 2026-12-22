@@ -27,7 +27,7 @@ from src.entities.vulcano import Vulcano
 from src.managers.state_machine import GameState, SubAct
 from src.map.game_map import Camera
 from src.map.levels import build_siege_level
-from src.mechanics import combat
+from src.mechanics import aura_chassis, combat
 from src.mechanics.commander import Absent
 from src.mechanics.construction_sites import SiteQueueMixin
 from src.mechanics.fog import MapFog
@@ -73,6 +73,7 @@ def make_siege_state(Act2State):
             g = self.game
             self.retried = g.begin_sub_act(SubAct.S3_0) or retry
             self.res = res = g.resources
+            aura_chassis.apply(res)                                 # habilidades de las piezas de AURA instaladas
             res.siege_active = True
             self.level = L = build_siege_level(random.randrange(10 ** 6))
             self.map_w, self.map_h = L.size

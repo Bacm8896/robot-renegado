@@ -13,7 +13,6 @@ import pygame
 from pygame.math import Vector2
 
 import config as C
-from src.config import UNITS as U
 from src.core.audio_manager import audio
 from src.entities import WorldRefs
 from src.entities.building import BUILD_MENU, Building, create_building
@@ -23,7 +22,7 @@ from src.entities.resource_node import ScrapDeposit
 from src.entities.vulcano import Vulcano
 from src.managers.state_machine import GameState, State
 from src.map.game_map import Camera, GameMap
-from src.mechanics import combat
+from src.mechanics import aura_chassis, combat
 from src.mechanics.base_layout import capture_base, restore_base
 from src.mechanics.bunker import OP4_REQUIRED
 from src.mechanics.construction import ConstructionMixin
@@ -64,6 +63,7 @@ class BaseManagementState(SiteQueueMixin, DroneSelectionMixin, ConstructionMixin
     def enter(self, next_state=GameState.ACT_2_BASE):
         self.next_state = next_state
         self.res = self.game.resources
+        aura_chassis.apply(self.res)                        # habilidades de las piezas de AURA instaladas
         self.game.autosave("BASE_MANAGEMENT", next_state=next_state.name)      # autoguardado al volver a la Base Central
         sc = scenario_of(self.res)                         # mismo mapa que el Acto 2 (clásico o de campaña)
         self.CC_POS, self.map_w, self.map_h = Vector2(sc.cc_pos), sc.w, sc.h
@@ -297,11 +297,21 @@ class BaseManagementState(SiteQueueMixin, DroneSelectionMixin, ConstructionMixin
             return False
         self.notify(f"Componente instalado: chasis de AURA al {r.assembly_pct}% "
                     f"(+{C.CHASSIS_HP_BONUS} de vida del Operador).", 5)
-        if r.chassis_installed == U.AURA_CHASSIS["scan_parts"]:
-            self.dialogue.say("AURA", "Chasis 3/6: escaneo táctico en línea. Marcaré alijos y extractores de plasma en el radar.", 7)
-        elif r.chassis_installed == U.AURA_CHASSIS["drone_parts"]:
-            self.dialogue.say("AURA", "Chasis 6/6: puedo combatir a tu lado como dron. Saldré cuando ataquen el búnker.", 7)
+        aura_chassis.apply(r)                              # la habilidad nueva ya cuenta en esta base
+        line = self.AURA_INSTALL_LINES.get(r.chassis_installed)
+        if line:
+            self.dialogue.say("AURA", f"Chasis {r.chassis_installed}/{C.CHASSIS_TOTAL_PARTS}: {line}", 7)
         return True
+
+    # Lo que dice AURA al instalar cada pieza (su habilidad: UNITS.AURA_CHASSIS / AURA_PART_INFO)
+    AURA_INSTALL_LINES = {
+        1: "te avisaré de cada oleada 10 segundos antes de que llegue.",
+        2: "analizo los blancos para tus torretas: +10% de daño.",
+        3: "escaneo táctico en línea. Marcaré alijos y extractores de plasma en el radar.",
+        4: "le paso a VULCANO mis planos: sus reparaciones cuestan un 30% menos de chatarra.",
+        5: "señal de mando reforzada: tus drones vuelan un 15% más rápido.",
+        6: "puedo combatir a tu lado como dron. Saldré cuando ataquen el búnker.",
+    }
 
     def demolish(self, b):
         """Desmonta una estructura (reubicar = desmontar y volver a construir): devuelve el 70% del coste."""

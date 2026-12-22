@@ -249,8 +249,7 @@ def pickup_card(item, resources=None):
             ("text", "Pieza del cuerpo de combate de AURA", C.MAGENTA),
             ("text", f"Recuperadas: {found}/{C.CHASSIS_TOTAL_PARTS}", C.WHITE), ("sep",),
             ("text", "Se instalan en la Base Central:", C.WHITE),
-            ("text", f"  {U.AURA_CHASSIS['scan_parts']}/{C.CHASSIS_TOTAL_PARTS}: escaneo táctico (el radar marca depósitos)", grey),
-            ("text", f"  {U.AURA_CHASSIS['drone_parts']}/{C.CHASSIS_TOTAL_PARTS}: AURA combate a tu lado como dron", grey),
+            *(("text", f"  {i}/{C.CHASSIS_TOTAL_PARTS}: {effect}", grey) for i, (_, effect) in enumerate(U.AURA_PART_INFO, 1)),
             ("text", "No caduca", grey), ("sep",), pick]}
     if isinstance(item, ScrapItem):
         return {"title": "CHATARRA", "rows": [

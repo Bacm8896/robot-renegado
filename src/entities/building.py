@@ -72,6 +72,7 @@ class Building(GameSprite):
     REQUIRES_POWER = TURRETS + ("extractor", "foco", "fabrica", "compuerta")
     repairable = True
     damage_boost = 0.0                            # premio «Munición incendiaria»: +% de daño de las torretas (solo el mapa)
+    aura_boost = 0.0                              # pieza 2/6 del chasis de AURA: +% de daño de las torretas (aura_chassis)
     _destroyed = False                            # True tras kill(): ya no recibe daño ni vuelve a avisar
     art_style = None                              # "reactor": núcleo rediseñado del 1.3 (solo cambia el dibujo)
 
@@ -411,8 +412,8 @@ class Building(GameSprite):
 
     @property
     def hit_damage(self):
-        """Daño real de cada impacto: el de la torreta más el bonus del mapa (premio «Munición incendiaria»)."""
-        return self.damage * (1 + Building.damage_boost)
+        """Daño real de cada impacto: el de la torreta más el bonus del mapa (premio «Munición incendiaria») y el de AURA."""
+        return self.damage * (1 + Building.damage_boost + Building.aura_boost)
 
     def _tesla_arc(self, primary, cands):
         """Arco que salta entre `jumps` enemigos cercanos: daño a cada uno y aturdimiento (-40% movimiento 0.3 s)."""

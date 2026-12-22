@@ -18,7 +18,7 @@ from src.core.audio_manager import audio
 from src.entities.scrap import ScrapItem
 from src.managers.state_machine import GameState, State, SubAct
 from src.map.game_map import Camera
-from src.mechanics import combat
+from src.mechanics import aura_chassis, combat
 from src.mechanics.pathing import FlowField
 from src.ui.dialogue_box import DialogueBox
 from src.ui.tooltips import pickup_card, pickup_under
@@ -39,6 +39,7 @@ class LevelScene(State):
         g = self.game
         self.retried = g.begin_sub_act(self.SUB_ACT)
         self.res = g.resources
+        aura_chassis.apply(self.res)                       # habilidades de las piezas de AURA instaladas
         combat.FX.clear()
         self.level = self.make_level()
         self.map_rect = pygame.Rect(0, 0, *self.level.size)
@@ -189,7 +190,7 @@ class LevelScene(State):
 
     def _on_enemy_death(self, enemy):
         self.kills += 1
-        if enemy.enemy_type == "tank" or enemy.carries_part:   # tanques y portadores llevan piezas del chasis de AURA
+        if enemy.carries_part:                             # solo los portadores marcados llevan piezas del chasis de AURA
             self.drop_part(enemy.pos)
         self.roll_ammo_drop(enemy.pos, enemy.enemy_type)
         self.roll_medkit_drop(enemy.pos, enemy.enemy_type)
