@@ -28,13 +28,12 @@ from src.managers.state_machine import GameState, SubAct
 from src.map.game_map import Camera
 from src.map.levels import build_siege_level
 from src.mechanics import aura_chassis, combat
-from src.mechanics.commander import Absent
+from src.mechanics.commander import Absent, NoOperator, Voice
 from src.mechanics.construction_sites import SiteQueueMixin
 from src.mechanics.fog import MapFog
 from src.mechanics.pathing import FlowField
 from src.mechanics.threat_clock import ROMAN, SpawnQueue, ThreatClock
 from src.mechanics.wave import RenegadeFoundry
-from src.scenes.base_management import _NoOperator
 from src.ui.combat_feedback import ALERTS
 from src.ui.dialogue_box import DialogueBox
 
@@ -43,23 +42,6 @@ PHASE_TEXT = {
     3: ("Factoría activa · marchas periódicas de tanques pesados", C.RED),
 }
 COMBAT_DRONES = ("attack", "bomber", "trooper")
-
-
-_Absent = Absent
-
-
-class _Voice:
-    """El Comandante no tiene un compañero IA: las frases de la escena (queue_drone, carroñeros...) salen por el diálogo."""
-    mode = "guard"
-
-    def __init__(self, scene):
-        self.scene = scene
-
-    def say(self, text, ttl=3.0, sender="AURA", **kwargs):
-        self.scene.dialogue.say(sender, text, ttl)
-
-    def update(self, dt, world):
-        pass
 
 
 def make_siege_state(Act2State):
@@ -112,10 +94,10 @@ def make_siege_state(Act2State):
                 w.deposits.add(dep)
                 self.all_sprites.add(dep)
             self.setup_bunker()                                     # el Búnker ya ensamblado vuelve (y su consola)
-            self.player = _NoOperator()                             # sin avatar: el asedio se dirige como Comandante
-            self.absent = _Absent()
+            self.player = NoOperator()                              # sin avatar: el asedio se dirige como Comandante
+            self.absent = Absent()
             w.player = None
-            self.ally = _Voice(self)
+            self.ally = Voice(self, "AURA", mode="guard")
             self.vulcano = Vulcano(self.CC_POS + Vector2(0, -70))
             self.all_sprites.add(self.vulcano)
             w.vulcano = self.vulcano
