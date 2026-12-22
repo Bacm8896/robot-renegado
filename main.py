@@ -24,6 +24,7 @@ from src.ui.hud import HUD
 from src.scenes.endings import RetryState, VictoryState
 from src.scenes.interlude import InterludeState
 from src.scenes.act2 import Act2State
+from src.scenes.siege_scene import SiegeState
 
 
 # =============================================================================
@@ -58,8 +59,6 @@ class Game:
         self.running = True
         self.machine = StateMachine()
         act2 = Act2State(self)
-        from src.scenes.siege_scene import make_siege_state           # import local: la escena hereda de Act2State (vive aquí)
-        SiegeState = make_siege_state(Act2State)
         for gs, screen in ((GameState.MENU, MainMenuState(self)),
                            (GameState.SUB_ACT_1_1, Sub11State(self)),
                            (GameState.SUB_ACT_1_2, Sub12State(self)),
