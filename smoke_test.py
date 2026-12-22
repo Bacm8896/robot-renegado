@@ -1582,7 +1582,7 @@ tg.machine.draw(tg.screen)
 
 print("== Guerra de Asedio: mapa a gran escala, reloj de amenaza, fortaleza evolutiva y nodos de plasma ==")
 from src.config import UNITS as _U5
-from main import Act2State
+from src.scenes.act2 import Act2State
 from src.entities.building import create_building
 from src.entities.drones import DRONE_CLASSES as _DC5
 from src.entities.drones import Bomb as _Bomb5
