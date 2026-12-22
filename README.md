@@ -25,7 +25,7 @@ Controlas al Operador, recoges chatarra, construyes defensas, produces una flota
 El juego se verifica sin abrir ventana:
 
 ```
-python smoke_test.py          # simula una partida completa (5 oleadas → asalto → victoria) en modo headless
+pytest                        # 102 pruebas sin ventana en tests/, hasta una partida completa (5 oleadas → asalto → victoria)
 python src/verify_balance.py  # comprueba que los stats del diseño, UNITS.py y las clases coinciden
 python tools/balance_sim.py   # simulador de balance
 ```
@@ -99,7 +99,8 @@ src/
   scenes/               menús, actos, base central, asedio
   ui/                   HUD, diálogos y arte procedural
 tools/                  simulador de balance
-smoke_test.py           prueba de humo sin GUI
+tests/                  pruebas sin ventana (pytest), una por subsistema
+smoke_test.py           lanza las mismas pruebas (comando de siempre)
 ```
 
 ~33 000 líneas de Python.
