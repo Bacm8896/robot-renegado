@@ -1,5 +1,6 @@
-"""Acto 1 completo: sub-actos 1.1 a 1.4 (La Frecuencia Fantasma -> El Búnker Olvidado y VULCANO)."""
+"""Acto 1 completo: sub-actos 1.1 a 1.6 (La Frecuencia Fantasma -> El Búnker Olvidado y VULCANO)."""
 import math
+import random
 
 import pygame
 from pygame.math import Vector2
@@ -11,9 +12,11 @@ from src.config import UNITS as U
 from src.entities.interactable import Airlock, AuraModule, Beacon, Hatch, LinkConsole, Locker, SupplyCache, Terminal
 from src.entities.obstacle import DashBarrier
 from src.entities.power import PowerGrid
+from src.entities.scavenger import ScavengerDrone
 from src.entities.vulcano import Vulcano
 from src.managers.state_machine import GameState, SubAct
-from src.map.levels import build_level_1_1, build_level_1_2, build_level_1_3, build_level_1_4
+from src.map.levels import (build_level_1_1, build_level_1_2, build_level_1_3, build_level_1_4, build_level_subestacion,
+                             build_level_vias)
 from src.mechanics.construction import ConstructionMixin
 from src.mechanics.save_manager import clean_name
 from src.scenes.level_base import LevelScene
@@ -103,7 +106,7 @@ class Sub11State(LevelScene):
 # =============================================================================
 class Sub12State(LevelScene):
     SUB_ACT = SubAct.S1_2
-    NEXT = GameState.SUB_ACT_1_3
+    NEXT = GameState.SUB_ACT_1_VIAS
     LEVEL = staticmethod(build_level_1_2)
     HINT = "WASD mover · SHIFT dash · clic izq. disparar · clic der. golpe · E interactuar · ESPACIO pausa"
     HUNT_PLAYER = True
@@ -178,7 +181,326 @@ class Sub12State(LevelScene):
 
 
 # =============================================================================
-# 1.3 El Tránsito de la Plaza (tutorial de fortificación)
+# 1.3 Las Vías Muertas
+# =============================================================================
+class SubViasState(LevelScene):
+    SUB_ACT = SubAct.S1_VIAS
+    NEXT = GameState.SUB_ACT_1_SUBESTACION
+    LEVEL = staticmethod(build_level_vias)
+    HINT = "WASD mover · SHIFT dash · clic izq. disparar · clic der. golpe · E interactuar · ESPACIO pausa"
+    HUNT_PLAYER = True
+    SCRAP_DROP = 0.5
+
+    def setup(self):
+        L = self.level
+        spec = U.ACT1_VIAS
+        self.res.equipped = True
+        self.player.equipped = True
+        for name, kind in (("patrol_t1", "scout"), ("guard_t1", "scout"), ("guard_room", "soldier"),
+                           ("guard_st", "soldier")):
+            for pos in L.markers[name]:
+                self.spawn_enemy(kind, pos)
+        for i, pos in enumerate(L.markers["patrol_t2"]):
+            if i != 2:                                              # 3 guardias en el túnel 2: 2 Scouts y 1 Soldado
+                self.spawn_enemy("soldier" if i == 1 else "scout", pos)
+        self.drop_medkit(L.marker("cache") + Vector2(40, 30))       # botiquines: uno en el cuarto, otro en la estación
+        self.drop_medkit(L.marker("terminal") + Vector2(-40, 40))
+        self.piles = [self.drop_scrap(pos, spec["pile_scrap"]) for pos in L.markers["pile"]]
+        self.cache = self.add_interactable(SupplyCache(L.marker("cache"), spec["cache_scrap"], "Abrir taquilla"))
+        self.cache.on_interact = self._open_cache
+        self.breach = self.add_dynamic(DashBarrier(L.cell_rect(61, 10, 1, 4)), solid=True, blocker=True)
+        self.reinforce = []                           # tiempos de llegada de los refuerzos durante la cuenta atrás
+        self.hinted_breach = False
+        self.terminal = self.add_interactable(Terminal(L.marker("terminal"), (34, 44), "Abrir la compuerta del andén"))
+        self.terminal.on_interact = self._start_gate
+        self.gate = self.add_interactable(Hatch(L.marker("gate"), (40, 80), "Compuerta"), solid=True)  # sellada
+        self.gate.enabled = False
+        self.exit_hatch = self.add_interactable(Hatch(L.marker("exit"), (40, 80), "Subir a la subestación"), solid=True)
+        self.exit_hatch.unlock("Subir a la subestación")
+        self.exit_hatch.on_interact = self._leave
+        self.gate_timer = None                        # cuenta atrás de la compuerta (None: sin activar)
+        self.swarm_started = False
+        self.scav_left = spec["scavengers"]
+        self.scav_timer = 0.0
+        self.stolen = 0
+        self.scav_down = 0
+        self._dark = pygame.Surface((C.WINDOW_WIDTH, C.WINDOW_HEIGHT), pygame.SRCALPHA)
+        self._hole = self._light_hole(spec["light_radius"], spec["dark_alpha"])
+        self._lamp = self._light_hole(spec["lamp_radius"], spec["dark_alpha"])
+        self.tell([("AURA", f"{self.res.player_name}, el metro lleva a la plaza sin pisar la superficie. Está a oscuras: "
+                            "sigue mi radar."),
+                   ("AURA", "En estos túneles hay máquinas que viven de la chatarra. Cuidado con lo que dejas en el suelo.")],
+                  short=("AURA", "Cruza los túneles hasta la escalera de servicio: sigue el radar.", 6))
+
+    @staticmethod
+    def _light_hole(radius, alpha):
+        """Círculo de luz: transparente en el centro y cada vez más oscuro hacia el borde."""
+        hole = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
+        hole.fill((0, 0, 0, alpha))
+        for r in range(radius, 0, -4):
+            pygame.draw.circle(hole, (0, 0, 0, round(alpha * (r / radius) ** 2)), (radius, radius), r)
+        return hole
+
+    # --- carroñeros del vagón de suministros ---
+    def _spawn_scavenger(self):
+        vent = self.level.marker("vent")
+        loot = [p for p in self.piles if p.alive()]
+        drone = ScavengerDrone(vent + Vector2(random.uniform(-60, 60), 0), loot[0].pos if loot else None, exit_point=vent)
+        drone.arena = self.map_rect
+        drone.on_death = self._scavenger_down
+        drone.on_escape = self._scavenger_escaped
+        w = self.world
+        w.scavengers.add(drone)
+        w.targets.add(drone)
+        self.all_sprites.add(drone)
+
+    def _scavenger_down(self, drone):
+        self.scav_down += 1
+        self.kills += 1
+        self.drop_scrap(drone.pos, drone.death_loot())
+
+    def _scavenger_escaped(self, drone):
+        self.stolen += drone.stolen_scrap
+
+    # --- interacciones ---
+    def _open_cache(self, scene, cache):
+        cache.enabled = False
+        self.drop_scrap(cache.pos + Vector2(0, 40), U.ACT1_VIAS["cache_scrap"])
+        self.say("SISTEMA", "Taquilla de mantenimiento: chatarra de repuesto.", 4)
+
+    def _start_gate(self, scene, it):
+        spec = U.ACT1_VIAS
+        it.enabled = False
+        self.gate_timer = spec["gate_time"]
+        self.reinforce = [(4.0 + i * spec["reinforce_gap"], kind) for i, kind in enumerate(spec["reinforcements"])]
+        self.say("AURA", f"Abriendo la compuerta del andén: {round(self.gate_timer)} segundos. Algo viene por el túnel: "
+                         "aguanta aquí.", 7)
+
+    def _leave(self, scene, it):
+        it.enabled = False
+        self.begin_transition([
+            ("AURA", "La escalera sale a una subestación eléctrica. Si la reactivamos, la plaza tendrá energía."),
+        ])
+
+    # --- bucle ---
+    def update_scene(self, dt, keys, mouse_world):
+        w, spec = self.world, U.ACT1_VIAS
+        if not self.swarm_started and self.player.pos.distance_to(self.level.marker("station")) < 260:
+            self.swarm_started = True
+            self.say("AURA", "Carroñeros por la rejilla. No disparan: roban. Derríbalos antes de que se lleven la chatarra.", 7)
+        if self.swarm_started and self.scav_left > 0:
+            self.scav_timer -= dt
+            if self.scav_timer <= 0:
+                self.scav_timer = spec["scavenger_gap"]
+                self.scav_left -= 1
+                self._spawn_scavenger()
+        w.scavengers.update(dt, w.scraps, w.core_items)     # roban, huyen por la rejilla y avisan al escapar
+        if self.reinforce:
+            self.reinforce = [(t - dt, kind) for t, kind in self.reinforce]
+            marks = self.level.markers["reinforce"]
+            for i, (_, kind) in enumerate([r for r in self.reinforce if r[0] <= 0]):
+                self.spawn_enemy(kind, marks[i % len(marks)], chasing=True).hunter = True
+            self.reinforce = [r for r in self.reinforce if r[0] > 0]
+        if not self.hinted_breach and self.player.pos.distance_to(self.breach.pos) < 240:
+            self.hinted_breach = True
+            self.notify("La vía se hundió: pega un DASH (SHIFT) para saltar el hueco.", 6)
+        if self.gate_timer is not None and not self.gate.is_open:
+            self.gate_timer -= dt
+            if self.gate_timer <= 0:
+                self.gate.open(w.solids)
+                self.blockers.remove(self.gate)
+                self.say("AURA", "Compuerta abierta. Sigue por el túnel hasta la escalera.", 5)
+
+    def draw_extra(self, screen):
+        """Oscuridad del metro: solo se ve alrededor del Operador y de las luces de emergencia."""
+        off = self.camera.offset
+        self._dark.fill((0, 0, 0, U.ACT1_VIAS["dark_alpha"]))
+        lamp_r = self._lamp.get_width() // 2
+        for pos in self.level.markers["lamp"]:
+            sp = pos - off
+            if -lamp_r < sp.x < C.WINDOW_WIDTH + lamp_r and -lamp_r < sp.y < C.WINDOW_HEIGHT + lamp_r:
+                self._dark.blit(self._lamp, (round(sp.x) - lamp_r, round(sp.y) - lamp_r),
+                                special_flags=pygame.BLEND_RGBA_MIN)
+        r = self._hole.get_width() // 2
+        p = self.player.pos - off
+        self._dark.blit(self._hole, (round(p.x) - r, round(p.y) - r), special_flags=pygame.BLEND_RGBA_MIN)
+        screen.blit(self._dark, (0, 0))
+
+    def objective(self):
+        if self.gate.is_open:
+            return "Sigue el túnel hasta la escalera de servicio (E)"
+        if self.gate_timer is not None:
+            return f"Resiste junto a la consola: la compuerta se abre en {math.ceil(self.gate_timer)} s"
+        if self.swarm_started:
+            return "Abre la compuerta del andén desde su consola (E) y derriba a los carroñeros"
+        return "Cruza el túnel hasta la estación (sigue el radar)"
+
+    def checklist(self):
+        if not self.swarm_started:
+            return None
+        return [(f"Carroñeros derribados ({self.scav_down}/{U.ACT1_VIAS['scavengers']})",
+                 self.scav_down >= U.ACT1_VIAS["scavengers"]),
+                ("Compuerta del andén abierta", self.gate.is_open)]
+
+    def radar_targets(self):
+        if self.gate.is_open:
+            return [(self.exit_hatch.pos, C.YELLOW)]
+        return [(self.terminal.pos, C.CYAN)]
+
+    def radar_enemies(self):
+        return list(self.world.enemies) + list(self.world.scavengers)
+
+    def retry_stats(self):
+        return [f"Enemigos derrotados: {self.kills}", f"Chatarra robada por carroñeros: {self.stolen}"]
+
+
+# =============================================================================
+# 1.4 La Subestación
+# =============================================================================
+class SubSubestacionState(LevelScene):
+    SUB_ACT = SubAct.S1_SUB
+    NEXT = GameState.SUB_ACT_1_3
+    LEVEL = staticmethod(build_level_subestacion)
+    HINT = "WASD mover · SHIFT dash · clic izq. disparar · clic der. golpe · E interactuar · ESPACIO pausa"
+    HUNT_PLAYER = True
+    SCRAP_DROP = 0.6
+
+    def setup(self):
+        L = self.level
+        self.res.equipped = True
+        self.player.equipped = True
+        self.switches = []
+        for i, pos in enumerate(L.markers["switch"], 1):
+            sw = self.add_interactable(Terminal(pos, (34, 44), f"Reactivar interruptor {i}", color=C.ORANGE))
+            sw.on_interact = self._start_switch
+            sw.done = False
+            self.switches.append(sw)
+        self.door = self.add_dynamic(Hatch(L.marker("door"), (160, 40), "Portón"), solid=True, blocker=True)
+        self.door.enabled = False
+        self.exit_hatch = self.add_interactable(Hatch(L.marker("exit"), (80, 40), "Subir a la plaza"), solid=True)
+        self.exit_hatch.enabled = False
+        self.exit_hatch.on_interact = self._leave
+        self.active = None                            # interruptor que se está reactivando
+        self.progress = 0.0
+        self.queue = []                               # (retraso, tipo, acceso) de la oleada en curso
+        self.ram = None
+        self.ram_timer = None
+        self.ram_down = False
+        self.warned_away = False
+        self.tell([("AURA", f"Tres interruptores, {self.res.player_name}. Reactívalos y la energía llegará a la plaza."),
+                   ("AURA", "Quédate junto a cada uno mientras arranca: el ruido va a atraer compañía.")],
+                  short=("AURA", "Reactiva los 3 interruptores; quédate junto a cada uno mientras arranca.", 6))
+
+    @property
+    def switches_done(self):
+        return sum(1 for sw in self.switches if sw.done)
+
+    # --- interruptores ---
+    def _start_switch(self, scene, sw):
+        if self.active is not None:
+            self.notify("Termina primero el interruptor que está arrancando.", 3)
+            return
+        spec = U.ACT1_SUBESTACION
+        sw.enabled = False
+        self.active, self.progress, self.warned_away = sw, 0.0, False
+        self.say("SISTEMA", f"{sw.label[10:].capitalize()}: arrancando. No te alejes.", 4)
+        wave = spec["waves"][min(self.switches_done, len(spec["waves"]) - 1)]    # el ruido atrae su oleada
+        kinds = [k for k, c in wave.items() for _ in range(c)]
+        random.shuffle(kinds)
+        self.queue += [(1.0 + i * spec["spawn_gap"], kind, "spawn_w" if i % 2 == 0 else "spawn_e")
+                       for i, kind in enumerate(kinds)]
+
+    def _switch_online(self, sw):
+        spec = U.ACT1_SUBESTACION
+        sw.done = True
+        sw.label = "En línea"
+        self.active = None
+        self.drop_medkit(sw.pos + Vector2(0, 46))                  # el armario del interruptor guarda un botiquín
+        n = self.switches_done
+        if n == 1:
+            self.say("AURA", "Uno en línea. Alguien cortó esta red a propósito... conozco esa forma de trabajar.", 7)
+        elif n == 2:
+            self.say("AURA", "Dos en línea. Esto no es una avería: ella dejó la ciudad a oscuras. Aún no recuerdo quién es.", 8)
+        else:
+            self.say("AURA", "¡Los tres en línea! Algo grande golpea el portón norte...", 6)
+            self.ram_timer = spec["ariete_delay"]
+
+    def _release_ram(self):
+        self.door.open(self.world.solids)
+        self.blockers.remove(self.door)
+        self.ram = self.spawn_enemy("ariete", self.level.marker("ram"), chasing=True)
+        self.ram.hp = self.ram.max_hp = U.ACT1_SUBESTACION["ariete_hp"]
+        self.ram.carries_part = True                  # lleva una pieza del chasis de AURA
+        self.ram.charges_player = True                # sin estructuras en la sala: embiste al Operador
+        self.ram.sight = 2000
+        self.ram.hunter = True
+        base_death = self.ram.on_death
+
+        def ram_dead(enemy):
+            base_death(enemy)
+            self.ram_down = True
+            self.exit_hatch.unlock("Subir a la plaza")
+            self.say("AURA", "Ariete neutralizado. La escalera del portón sube a la plaza.", 6)
+        self.ram.on_death = ram_dead
+        self.say("AURA", "¡Un Ariete! Embiste de frente: apártate con el Dash y dispárale a la espalda.", 7)
+
+    def _leave(self, scene, it):
+        it.enabled = False
+        self.begin_transition([
+            ("AURA", "La energía ya llega a la plaza. Arriba están mis condensadores: con ellos abriré el búnker."),
+        ])
+
+    # --- bucle ---
+    def update_scene(self, dt, keys, mouse_world):
+        spec = U.ACT1_SUBESTACION
+        sw = self.active
+        if sw is not None:
+            if self.player.pos.distance_to(sw.pos) <= spec["switch_radius"]:
+                self.progress += dt
+                if self.progress >= spec["switch_time"]:
+                    self._switch_online(sw)
+            elif not self.warned_away:
+                self.warned_away = True
+                self.notify("El interruptor se detiene si te alejas: vuelve a su lado.", 4)
+        if self.queue:
+            self.queue = [(t - dt, k, side) for t, k, side in self.queue]
+            for _, kind, side in [q for q in self.queue if q[0] <= 0]:
+                self.spawn_enemy(kind, self.level.marker(side), chasing=True).hunter = True
+            self.queue = [q for q in self.queue if q[0] > 0]
+        if self.ram_timer is not None:
+            self.ram_timer -= dt
+            if self.ram_timer <= 0:
+                self.ram_timer = None
+                self._release_ram()
+
+    def checklist(self):
+        return [(f"Interruptor {i}", sw.done) for i, sw in enumerate(self.switches, 1)]
+
+    def banner(self):
+        if self.active is not None:
+            return f"Arrancando: {min(100, round(100 * self.progress / U.ACT1_SUBESTACION['switch_time']))}%"
+        return None
+
+    def objective(self):
+        if self.ram_down:
+            return "Sube a la plaza por la escalera del portón (E)"
+        if self.ram is not None or self.ram_timer is not None:
+            return "Derrota al Ariete: esquiva con Dash y dispara a su espalda"
+        if self.active is not None:
+            return "Quédate junto al interruptor mientras arranca"
+        return f"Reactiva los interruptores (E): {self.switches_done}/3"
+
+    def radar_targets(self):
+        if self.ram_down:
+            return [(self.exit_hatch.pos, C.YELLOW)]
+        return [(sw.pos, C.ORANGE) for sw in self.switches if not sw.done]
+
+    def retry_stats(self):
+        return [f"Enemigos derrotados: {self.kills}", f"Interruptores en línea: {self.switches_done}/3"]
+
+
+# =============================================================================
+# 1.5 El Tránsito de la Plaza (tutorial de fortificación)
 # =============================================================================
 class Sub13State(ConstructionMixin, LevelScene):
     SUB_ACT = SubAct.S1_3
@@ -333,7 +655,7 @@ class Sub13State(ConstructionMixin, LevelScene):
 
 
 # =============================================================================
-# 1.4 El Búnker Olvidado y VULCANO
+# 1.6 El Búnker Olvidado y VULCANO
 # =============================================================================
 class Sub14State(LevelScene):
     SUB_ACT = SubAct.S1_4

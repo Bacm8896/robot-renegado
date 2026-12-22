@@ -1,4 +1,4 @@
-"""Mapas de los sub-actos 1.1 a 1.4: cuadrículas de 40 px construidas por código.
+"""Mapas de los sub-actos 1.1 a 1.6: cuadrículas de 40 px construidas por código.
 
 Los muros se pintan una sola vez en el fondo; los sprites `Obstacle` solo aportan la colisión.
 Los objetos dinámicos (escotilla, tubería rota, baliza...) los añade la escena a partir de los marcadores."""
@@ -305,6 +305,95 @@ def build_level_1_3():
     L.finish(seed=13, ruined=True, floor_extra=base_floor)  # baldosas agrietadas y sombra de muros, con la zona del Reactor
     hatch = L.cell_rect(22, 4, 2, 1)                        # franjas de peligro en el suelo, frente a la esclusa de superficie
     terrain.paint_hazard_strip(L.background, (hatch.x, hatch.bottom + 4, hatch.w, 22), random.Random(1303))
+    return L
+
+
+# =============================================================================
+# 1.3 Las Vías Muertas: andén -> túnel con vagones -> estación (vagón de suministros) -> compuerta -> túnel -> escalera
+# =============================================================================
+def build_level_vias():
+    L = Level(88, 22, "bunker")
+    L.carve(2, 8, 9, 14)                                    # andén de llegada (salida del Almacén 4)
+    L.mark("start", 4, 11)
+    L.carve(10, 10, 34, 13)                                 # túnel 1
+    for c0, r0, c1, r1 in [(14, 10, 17, 10), (20, 13, 23, 13), (28, 10, 29, 10), (31, 13, 33, 13)]:
+        L.fill(c0, r0, c1, r1)                              # vagones volcados: coberturas y embudos
+    L.mark("patrol_t1", 19, 11)
+    L.mark("patrol_t1", 25, 12)
+    L.mark("guard_t1", 32, 11)
+    L.carve(23, 4, 28, 9)                                   # cuarto de mantenimiento (alijo y un guardia)
+    L.mark("cache", 25, 5)
+    L.mark("guard_room", 27, 6)
+    L.carve(35, 5, 52, 18)                                  # estación intermedia
+    for c, r in [(38, 8), (38, 15), (49, 8), (49, 15)]:
+        L.fill(c, r, c, r)                                  # pilares
+    L.fill(41, 6, 46, 6)                                    # vagón de suministros reventado (los montones caen delante)
+    for c, r in [(41, 8), (43, 8), (45, 8), (42, 10), (44, 11), (46, 10), (41, 13), (45, 14)]:
+        L.mark("pile", c, r)
+    L.mark("station", 43, 11)                               # al pisar la estación llegan los carroñeros
+    L.mark("vent", 43, 2)                                   # rejilla de ventilación: entran y huyen por aquí
+    L.mark("guard_st", 50, 16)
+    L.mark("reinforce", 34, 11)                             # refuerzos que llegan por el túnel 1 durante la cuenta atrás
+    L.mark("reinforce", 34, 12)
+    L.mark("terminal", 51, 7)                               # consola de la compuerta del andén
+    L.mark("gate", 53, 11, 1, 2)
+    L.carve(53, 11, 53, 12)                                 # hueco de la compuerta
+    L.carve(54, 10, 78, 13)                                 # túnel 2
+    L.mark("breach", 61, 10, 1, 4)                          # vía hundida: se salta con el Dash
+    for c0, r0, c1, r1 in [(66, 10, 67, 10), (70, 13, 72, 13), (75, 10, 76, 10)]:
+        L.fill(c0, r0, c1, r1)
+    for c, r in [(65, 11), (69, 12), (73, 11), (77, 12)]:
+        L.mark("patrol_t2", c, r)
+    L.carve(79, 8, 84, 15)                                  # pozo de la escalera de servicio
+    L.mark("exit", 83, 11, 1, 2)
+    for c, r in [(6, 9), (21, 11), (26, 5), (36, 6), (51, 17), (58, 11), (68, 12), (81, 9)]:
+        L.mark("lamp", c, r)                                # luces de emergencia (huecos en la oscuridad)
+    L.finish(seed=21, ruined=True)
+    rng = random.Random(2101)
+    for r in (10.6, 12.4):                                  # raíles a lo largo de los túneles
+        y = round(r * CELL)
+        for x0, x1 in ((10, 35), (54, 79)):
+            pygame.draw.line(L.background, (70, 72, 78), (x0 * CELL, y), (x1 * CELL, y), 3)
+            for x in range(x0 * CELL + 10, x1 * CELL, 28):
+                pygame.draw.line(L.background, (52, 44, 38), (x, y - 14), (x, y + 6), 5)
+    gate = L.cell_rect(53, 11, 1, 2)
+    terrain.paint_hazard_strip(L.background, (gate.x - 26, gate.y, 14, gate.h), rng, width=6)
+    breach = L.cell_rect(61, 10, 1, 4)
+    terrain.paint_hazard_strip(L.background, (breach.x - 22, breach.y, 12, breach.h), rng, width=6)
+    terrain.paint_hazard_strip(L.background, (breach.right + 10, breach.y, 12, breach.h), rng, width=6)
+    return L
+
+
+# =============================================================================
+# 1.4 La Subestación: sala de transformadores con 3 interruptores, 2 accesos enemigos y el portón del norte
+# =============================================================================
+def build_level_subestacion():
+    L = Level(54, 32, "warehouse")
+    L.carve(2, 26, 8, 29)                                   # escalera de servicio (llegada desde el metro)
+    L.mark("start", 4, 27)
+    L.carve(9, 27, 14, 28)
+    L.carve(15, 8, 44, 29)                                  # sala de transformadores
+    for c0, r0, c1, r1 in [(21, 12, 22, 13), (37, 12, 38, 13), (21, 23, 22, 24), (37, 23, 38, 24), (28, 17, 31, 18)]:
+        L.fill(c0, r0, c1, r1)                              # transformadores: coberturas
+    L.mark("switch", 17, 9)
+    L.mark("switch", 42, 9)
+    L.mark("switch", 42, 27)
+    L.carve(10, 13, 14, 14)                                 # acceso oeste
+    L.mark("spawn_w", 10, 13, 1, 2)
+    L.carve(45, 13, 49, 14)                                 # acceso este
+    L.mark("spawn_e", 48, 13, 1, 2)
+    L.carve(28, 3, 31, 7)                                   # nicho del portón norte (por ahí entra el Ariete)
+    L.mark("door", 28, 7, 4, 1)
+    L.mark("ram", 29, 4, 2, 1)
+    L.mark("exit", 29, 3, 2, 1)
+    L.finish(seed=22, ruined=True)
+    rng = random.Random(2202)
+    mid = L.marker("door") + Vector2(0, 10 * CELL)
+    for sw in L.markers["switch"]:                          # cables gruesos de los interruptores al transformador central
+        terrain.paint_cable(L.background, [(round(sw.x), round(sw.y)), (round(mid.x), round(sw.y)),
+                                           (round(mid.x), round(mid.y))], (212, 178, 24))
+    door = L.cell_rect(28, 7, 4, 1)
+    terrain.paint_hazard_strip(L.background, (door.x, door.bottom + 4, door.w, 22), rng)
     return L
 
 

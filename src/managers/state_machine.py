@@ -6,6 +6,8 @@ class GameState(Enum):
     MENU = auto()
     SUB_ACT_1_1 = auto()         # La Frecuencia Fantasma
     SUB_ACT_1_2 = auto()         # Infiltración en el Almacén 4
+    SUB_ACT_1_VIAS = auto()      # Las Vías Muertas (túneles del metro, entre el Almacén 4 y la Plaza)
+    SUB_ACT_1_SUBESTACION = auto()   # La Subestación (3 interruptores y el primer Ariete)
     SUB_ACT_1_3 = auto()         # El Tránsito de la Plaza
     SUB_ACT_1_4 = auto()         # El Búnker Olvidado y VULCANO
     BASE_MANAGEMENT = auto()     # fase estratégica de VULCANO entre sub-actos (mundo detenido)
@@ -24,8 +26,10 @@ class GameState(Enum):
 class SubAct(Enum):
     S1_1 = "1.1 · La Frecuencia Fantasma"
     S1_2 = "1.2 · Infiltración en el Almacén 4"
-    S1_3 = "1.3 · El Tránsito de la Plaza"
-    S1_4 = "1.4 · El Búnker Olvidado y VULCANO"
+    S1_VIAS = "1.3 · Las Vías Muertas"
+    S1_SUB = "1.4 · La Subestación"
+    S1_3 = "1.5 · El Tránsito de la Plaza"         # el nombre interno se conserva (guardados y checkpoints)
+    S1_4 = "1.6 · El Búnker Olvidado y VULCANO"
     S2_0 = "2.0 · Base Central"
     S2_X = "2.x · Incursión"
     S2_1 = "2.1 · Asedio Inicial"
@@ -36,6 +40,8 @@ class SubAct(Enum):
 SUB_ACT_OF = {
     GameState.SUB_ACT_1_1: SubAct.S1_1,
     GameState.SUB_ACT_1_2: SubAct.S1_2,
+    GameState.SUB_ACT_1_VIAS: SubAct.S1_VIAS,
+    GameState.SUB_ACT_1_SUBESTACION: SubAct.S1_SUB,
     GameState.SUB_ACT_1_3: SubAct.S1_3,
     GameState.SUB_ACT_1_4: SubAct.S1_4,
     GameState.ACT_2_BASE: SubAct.S2_0,
@@ -48,6 +54,8 @@ SUB_ACT_OF = {
 FIRST_STATE_OF = {
     SubAct.S1_1: GameState.SUB_ACT_1_1,
     SubAct.S1_2: GameState.SUB_ACT_1_2,
+    SubAct.S1_VIAS: GameState.SUB_ACT_1_VIAS,
+    SubAct.S1_SUB: GameState.SUB_ACT_1_SUBESTACION,
     SubAct.S1_3: GameState.SUB_ACT_1_3,
     SubAct.S1_4: GameState.SUB_ACT_1_4,
     SubAct.S2_0: GameState.ACT_2_BASE,
@@ -59,7 +67,9 @@ FIRST_STATE_OF = {
 # Secuencia de la campaña
 NEXT_STATE = {
     GameState.SUB_ACT_1_1: GameState.SUB_ACT_1_2,
-    GameState.SUB_ACT_1_2: GameState.SUB_ACT_1_3,
+    GameState.SUB_ACT_1_2: GameState.SUB_ACT_1_VIAS,
+    GameState.SUB_ACT_1_VIAS: GameState.SUB_ACT_1_SUBESTACION,
+    GameState.SUB_ACT_1_SUBESTACION: GameState.SUB_ACT_1_3,
     GameState.SUB_ACT_1_3: GameState.SUB_ACT_1_4,
     GameState.SUB_ACT_1_4: GameState.ACT_2_BASE,
 }

@@ -132,6 +132,7 @@ class Enemy(GameSprite):
         self.on_death = None                          # callback(enemy) al morir
         self.world = None                             # WorldRefs: lo fijan quienes los generan (disparos, cargas)
         self.carries_part = False                     # portador de una pieza del chasis de AURA (marcado en pantalla)
+        self.charges_player = False                   # Ariete del Acto 1 (1.4 La Subestación): también embiste al Operador
         self.is_evacuation = False                    # dotación que huye de una base caída: no cuenta para las oleadas
         self.counter_timer = 0.0                      # muro Electrificado: su descarga golpea como mucho 1 vez por segundo
         self.aim_timer = 0.0                          # Tanque: segundos que le quedan apuntando antes de disparar
@@ -504,11 +505,13 @@ class Enemy(GameSprite):
 
     # --- Ariete: marcha, aviso, embestida, recuperación ----------------------------------------------------------
     def _charge_target(self, heading):
-        """Estructura que queda al frente (en línea recta, dentro del alcance de carga), o None."""
+        """Estructura que queda al frente (en línea recta, dentro del alcance de carga), o None. Con `charges_player`
+        (Acto 1, sin estructuras) el Operador también cuenta como blanco."""
         if heading.length_squared() == 0:
             return None
         best, best_d = None, self.base["charge_trigger"]
-        for s in self.world.structures:
+        p = self.world.player if self.charges_player else None
+        for s in list(self.world.structures) + ([p] if p is not None and p.alive() else []):
             to = s.pos - self.pos
             d = to.length()
             if 0 < d < best_d:

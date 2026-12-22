@@ -558,13 +558,115 @@ step(game, 3)
 assert s.pending_next is None                                        # el mundo espera al nombre
 press(game, pygame.K_RETURN)
 assert s.name_prompt is None and res.player_name == "Neo7" and res.campaign_run.named
-assert s.pending_next is GameState.SUB_ACT_1_3 and any("Neo7" in ln_.text for ln_ in s.dialogue.lines)
+assert s.pending_next is GameState.SUB_ACT_1_VIAS and any("Neo7" in ln_.text for ln_ in s.dialogue.lines)
+finish_cinematic(game, GameState.SUB_ACT_1_VIAS)
+assert os.path.isfile(os.path.join(SAVE_TMP, "Neo7.json"))           # autoguardado al empezar el 1.3 (Las Vías Muertas)
+assert game.checkpoints[SubAct.S1_VIAS]["aura_linked"] is True
+
+# =============================================================================
+print("== Sub-acto 1.3: Las Vías Muertas (metro a oscuras, carroñeros y compuerta) ==")
+from src.config import UNITS as U
+s = screens[GameState.SUB_ACT_1_VIAS]
+w = s.world
+assert SubAct.S1_VIAS.value.startswith("1.3") and SubAct.S1_SUB.value.startswith("1.4") and SubAct.S1_3.value.startswith("1.5")
+assert len(s.piles) == 8 and all(p_.value == U.ACT1_VIAS["pile_scrap"] for p_ in s.piles)
+assert not s.gate.is_open and s.gate in w.solids and s.breach in w.solids and s.terminal.enabled
+assert len(w.enemies) == 8 and not any(e_.enemy_type == "ariete" for e_ in w.enemies)
+step(game, 2)                                                        # la oscuridad se dibuja sin errores
+assert s.checklist() is None and not s.swarm_started
+teleport(s, s.level.marker("station") + Vector2(0, 120))
+step(game, 2)
+assert s.swarm_started
+for _ in range(60 * 3):
+    s.player.hp = s.player.max_hp
+    step(game, 1)
+assert len(w.scavengers) >= 1 and s.scav_left < U.ACT1_VIAS["scavengers"]
+sc_ = next(iter(w.scavengers))
+scraps_before = len(w.scraps)
+sc_.take_damage(999)
+assert s.scav_down == 1 and len(w.scraps) >= scraps_before            # suelta su chatarra
+assert s.checklist()[0][0].startswith("Carroñeros derribados (1/")
+teleport(s, s.terminal.pos + Vector2(0, 50))
+step(game, 1)
+press(game, pygame.K_e)
+assert s.gate_timer == U.ACT1_VIAS["gate_time"] and len(s.reinforce) == len(U.ACT1_VIAS["reinforcements"])
+assert not s.terminal.enabled
+frames = 0
+while not s.gate.is_open and frames < 60 * 30:
+    s.player.hp = s.player.max_hp
+    teleport(s, s.terminal.pos + Vector2(0, 50))
+    step(game, 1)
+    frames += 1
+assert s.gate.is_open and s.gate not in w.solids and 19 * 60 <= frames <= 21 * 60, frames
+assert sum(1 for e_ in w.enemies if getattr(e_, "hunter", False)) >= 1          # los refuerzos no se rinden
+assert "escalera" in s.objective()
+teleport(s, s.exit_hatch.pos + Vector2(-50, 0))
+step(game, 1)
+press(game, pygame.K_e)
+assert s.pending_next is GameState.SUB_ACT_1_SUBESTACION
+finish_cinematic(game, GameState.SUB_ACT_1_SUBESTACION)
+assert SubAct.S1_SUB in game.checkpoints
+
+# =============================================================================
+print("== Sub-acto 1.4: La Subestación (3 interruptores y el primer Ariete) ==")
+s = screens[GameState.SUB_ACT_1_SUBESTACION]
+w = s.world
+assert len(s.switches) == 3 and s.switches_done == 0 and s.door in w.solids and not s.exit_hatch.enabled
+assert [done for _, done in s.checklist()] == [False, False, False] and not w.enemies
+SP = U.ACT1_SUBESTACION
+sw0 = s.switches[0]
+teleport(s, sw0.pos + Vector2(0, 50))
+step(game, 1)
+press(game, pygame.K_e)
+assert s.active is sw0 and len(s.queue) == sum(SP["waves"][0].values())           # el ruido atrae la 1ª oleada
+teleport(s, sw0.pos + Vector2(0, SP["switch_radius"] + 200))
+step(game, 60)
+assert s.progress == 0                                                   # lejos del interruptor no avanza
+medkits0 = len(w.medkits)
+frames = 0
+while not sw0.done and frames < 60 * 15:
+    s.player.hp = s.player.max_hp
+    teleport(s, sw0.pos + Vector2(0, 50))
+    step(game, 1)
+    frames += 1
+assert sw0.done and s.switches_done == 1 and s.active is None and 9 * 60 <= frames <= 11 * 60, frames
+assert len(w.medkits) == medkits0 + 1 or s.res.medkits > 0               # el armario del interruptor: un botiquín
+assert all(getattr(e_, "hunter", False) for e_ in w.enemies)
+for sw_ in s.switches[1:]:
+    teleport(s, sw_.pos + Vector2(0, 50))
+    step(game, 1)
+    press(game, pygame.K_e)
+    assert s.active is sw_
+    s.progress = SP["switch_time"] - 0.05
+    step(game, 5)
+    assert sw_.done
+assert s.switches_done == 3 and s.ram_timer == SP["ariete_delay"] or s.ram_timer < SP["ariete_delay"]
+for e_ in list(w.enemies):
+    e_.take_damage(9999)
+step(game, int(60 * (SP["ariete_delay"] + 0.5)))
+ram_ = s.ram
+assert ram_ is not None and ram_.enemy_type == "ariete" and ram_.max_hp == SP["ariete_hp"] and ram_.charges_player
+assert s.door.is_open and s.door not in w.solids and "Ariete" in s.objective()
+# embiste al Operador si queda delante (no hay estructuras en la sala)
+ram_.facing = 0.0
+ram_.pos = Vector2(s.player.pos.x - 200, s.player.pos.y)
+assert ram_._charge_target(Vector2(1, 0)) is s.player
+ram_.charges_player = False
+assert ram_._charge_target(Vector2(1, 0)) is None                       # el Ariete del Acto 2 solo embiste estructuras
+ram_.charges_player = True
+ram_.take_damage(99999)
+assert s.ram_down and s.exit_hatch.enabled and len(w.parts) == 1           # lleva una pieza del chasis de AURA
+for part_ in list(w.parts):
+    part_.kill()                                                        # (las pruebas del 1.5 cuentan sus propias piezas)
+teleport(s, s.exit_hatch.pos + Vector2(0, 50))
+step(game, 1)
+press(game, pygame.K_e)
+assert s.pending_next is GameState.SUB_ACT_1_3
 finish_cinematic(game, GameState.SUB_ACT_1_3)
-assert os.path.isfile(os.path.join(SAVE_TMP, "Neo7.json"))           # autoguardado al empezar el 1.3
 assert game.checkpoints[SubAct.S1_3]["aura_linked"] is True
 
 # =============================================================================
-print("== Sub-acto 1.3: El Tránsito de la Plaza ==")
+print("== Sub-acto 1.5: El Tránsito de la Plaza ==")
 s = screens[GameState.SUB_ACT_1_3]
 w = s.world
 assert res.metal >= C.SUPPLY_METAL_1_3 and 85 <= s.charge <= C.AURA_CHARGE_TIME == 90

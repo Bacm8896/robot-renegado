@@ -227,7 +227,7 @@ class LevelScene(State):
         for e in w.enemies:
             d = p.pos.distance_to(e.pos)
             if e.chasing:
-                if d > C.DEAGGRO_RADIUS:
+                if d > C.DEAGGRO_RADIUS and not getattr(e, "hunter", False):    # las oleadas no se rinden
                     e.chasing = False
             else:
                 sees = d < e.sight and nav.has_line_of_sight(e.pos, p.pos)
