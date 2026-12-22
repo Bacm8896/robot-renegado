@@ -6816,7 +6816,7 @@ print("  DPS (tick real 4 s):", {f"{k_}{'/' + r_ if r_ else ''} vs {e_}": round(
 print("== Prioridad 2: chasis de AURA (escaneo 3/6, dron 6/6), Imán + Recolector, diálogos y victoria ==")
 from src.entities.drones import ReconDrone
 from src.entities.factory import drone_stats as _ds
-from main import victory_texts
+from src.scenes.endings import victory_texts
 # escaneo táctico: con 3/6 el radar de la incursión marca todos los depósitos, el alijo de plasma y el extractor (⚡)
 game.machine.transition(GameState.MENU)
 game.new_campaign()
