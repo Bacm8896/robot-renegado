@@ -6887,13 +6887,22 @@ print("== Prioridad 3.B: mapas de campaña, menú, bases escalables y pantalla d
 from src.mechanics.scenario import Scenario
 from src.scenes.campaign_menu import CampaignMenuState as _CMS
 CM = U.CAMPAIGN_MAPS
-assert list(CM) == ["map_1_infiltration", "map_2_push", "map_3_siege"]
-assert [CM[k]["difficulty"] for k in CM] == ["easy", "medium", "hard"]
-assert [CM[k]["map_size"] for k in CM] == [(2000, 1500), (2250, 1750), (2500, 2000)]            # mapas ampliados un 25%
-assert [CM[k]["enemy_bases"] for k in CM] == [1, 2, 3]
+assert list(CM) == ["map_1_infiltration", "map_2_push", "map_3_siege", "map_4_convergence", "map_5_nexus"]
+assert [CM[k]["difficulty"] for k in CM] == ["easy", "medium", "hard", "hard", "hard"]
+assert [CM[k]["map_size"] for k in CM] == [(2000, 1500), (2250, 1750), (2500, 2000), (2750, 2000), (3000, 2250)]
+assert [CM[k]["enemy_bases"] for k in CM] == [1, 2, 3, 4, 5]
 assert all(len(CM[k]["enemy_spawn_positions"]) == CM[k]["enemy_bases"] == len(CM[k]["rewards"]) or k == "map_3_siege" for k in CM)
-assert [CM[k]["total_duration"] for k in CM] == [600, 900, 1200] and all(CM[k]["break_time"] == 20 for k in CM)
+assert [CM[k]["total_duration"] for k in CM] == [600, 900, 1200, 1500, 1800] and all(CM[k]["break_time"] == 20 for k in CM)
 assert CM["map_3_siege"]["foundry"] and not CM["map_1_infiltration"].get("foundry")
+assert CM["map_5_nexus"]["foundry"] and not CM["map_4_convergence"].get("foundry")
+# mapas 4 y 5: mezcla "elite" (Arietes en las pequeñas grandes, Tanques cada 6 en las grandes) y los premios que faltaban
+assert U.campaign_wave_roster(7, "elite").count("ariete") == 1 and U.campaign_wave_roster(7, "hard").count("ariete") == 0
+assert U.campaign_wave_roster(12, "elite", big=True).count("tank") == 2
+_m4 = U.campaign_wave_entry(CM["map_4_convergence"], 6)
+assert _m4[0] == "big" and _m4[1] == 10 and "tank" in _m4[2] and _m4[2].count("ariete") >= 1
+_all_rw = [r["id"] for k in CM for r in CM[k]["rewards"]]
+assert sorted(_all_rw) == sorted(set(U.REWARD_DEFINITIONS) - {"DRONE_UPGRADE_RECON"}) and len(_all_rw) == len(set(_all_rw))   # 15 de 16, una vez cada uno
+assert [CM[k].get("label") for k in CM] == [None, None, None, "EXTREMO", "EXTREMO"]
 from src.entities.enemy_base import EnemyBase as _EB
 assert _EB((0, 0), "medium").garrison_key == "medium" and _EB((0, 0), "medium", garrison_key="medium_guard").garrison_key == "medium_guard"
 assert sum(1 for k_, _, r_g in U.ENEMY_BASES["garrison"]["medium_guard"] if r_g == "sentinel" and k_ == "torreta_pesada") == 2
@@ -6955,22 +6964,28 @@ def campaign_act2(game, idx, metal=3000):
 # --- menú: navegación con teclado y ratón
 game.machine.transition(GameState.MENU)
 menu = campaign_menu(game)
-assert game.machine.current_state is GameState.CAMPAIGN_MENU and len(menu.buttons) == 4
+assert game.machine.current_state is GameState.CAMPAIGN_MENU and len(menu.buttons) == 6
 assert menu.current_index == 0 and menu.buttons[0]["selected"] and menu.buttons[0]["name"] == CM["map_1_infiltration"]["name"]
 press(game, pygame.K_UP)
 assert menu.current_index == 0                                                    # no se sale por arriba
 press(game, pygame.K_DOWN); press(game, pygame.K_DOWN)
 assert menu.current_index == 2 and menu.buttons[2]["selected"] and not menu.buttons[0]["selected"]
-for _ in range(5):
+assert [b_["visible"] for b_ in menu.buttons] == [True] * 4 + [False] * 2          # 4 filas a la vista
+for _ in range(7):
     press(game, pygame.K_DOWN)
-assert menu.current_index == 3 and menu.buttons[3]["key"] is None                # el último: Acto 2 clásico
+assert menu.current_index == 5 and menu.buttons[5]["key"] is None                # el último: Acto 2 clásico
+assert menu.scroll == 2 and [b_["visible"] for b_ in menu.buttons] == [False] * 2 + [True] * 4   # la lista se desplazó
+assert menu.buttons[5]["rect"].bottom <= C.WINDOW_HEIGHT - 60 and menu.buttons[3]["label"] == "EXTREMO"
+game.machine.draw(game.screen)
+game.machine.handle_event(pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=5))
+assert menu.current_index == 0 and menu.scroll == 0                               # la rueda vuelve arriba
 game.machine.draw(game.screen)
 assert all(_CMS.summary(b_) for b_ in menu.buttons)
 press(game, pygame.K_ESCAPE)
 assert game.machine.current_state is GameState.ACT_2_BASE
 press(game, pygame.K_6)
 # Fase 6 · desbloqueo lineal: sin ganar el mapa 1, el 2 y el 3 tienen candado y no se inician (el clásico sí)
-assert [b_["locked"] for b_ in menu.buttons] == [False, True, True, False]
+assert [b_["locked"] for b_ in menu.buttons] == [False, True, True, True, True, False]
 game.machine.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=menu.buttons[1]["rect"].center))
 assert game.machine.current_state is GameState.CAMPAIGN_MENU and "BLOQUEADO" in menu.notice
 assert menu.start_campaign("map_3_siege") is False and game.machine.current_state is GameState.CAMPAIGN_MENU
@@ -6978,7 +6993,7 @@ game.machine.draw(game.screen)                                                  
 game.campaign_run.completed_maps.add("map_1_infiltration")
 press(game, pygame.K_ESCAPE)
 press(game, pygame.K_6)
-assert [b_["locked"] for b_ in menu.buttons] == [False, False, True, False] and menu.notice == ""
+assert [b_["locked"] for b_ in menu.buttons] == [False, False, True, True, True, False] and menu.notice == ""
 assert menu.buttons[0]["completed"]
 r_ = game.resources
 r_.campaign_time, r_.campaign_rewards = 55.0, ["x"]
@@ -7515,7 +7530,8 @@ assert tree_["SUPERVIVENCIA"]["Impulso_Doble"]["children"] == ["Blindaje_Titanio
 assert tree_["SUPERVIVENCIA"]["Celda_Vital_I"]["children"] == ["Celda_Vital_II"] and tree_["SUPERVIVENCIA"]["Celda_Vital_II"]["children"] == []
 from src.ui.hud import reachable_rewards as _reach
 assert {v_["reward"] for v_ in tree_["RECOMPENSAS"].values() if v_["reward"] in _reach()} == {
-    "PLAYER_UPGRADE_1", "PLAYER_UPGRADE_2", "DRONE_UPGRADE_ATTACK"}                     # la vista [T] solo muestra estas 3
+    "PLAYER_UPGRADE_1", "PLAYER_UPGRADE_2", "PLAYER_UPGRADE_3", "PLAYER_UPGRADE_4", "PLAYER_UPGRADE_5", "PLAYER_UPGRADE_6",
+    "DRONE_UPGRADE_ATTACK", "DRONE_UPGRADE_BOMBER", "DRONE_UPGRADE_TROOPER"}           # la vista [T]: las 9 de los mapas 1-5
 assert U.REWARD_DEFINITIONS["DRONE_UPGRADE_ATTACK"]["name"] == "Cañón Pesado de Asalto"
 assert um.unlock_node("Gatillo_Automatico") and um.upgrade_tree["OFENSIVA"]["Gatillo_Automatico"]["unlocked"]
 assert um.res.owns("gatillo_automatico")                                             # el gestor escribe en el estado real
