@@ -147,10 +147,10 @@ OPERATOR_TREE = {
                          "effect": "+4 de armadura plana pasiva"},
     "celda_vital": {"branch": "survival", "tier": 3, "label": "Celda Vital I", "cost": 0, "cores": 4,
                     "requires": "blindaje_titanio", "desc": "Una celda de energía extra en el exotraje: un bloque de vida más",
-                    "effect": "4º bloque de vida (133 HP en total)"},
+                    "effect": "4º bloque de vida (+33% de la vida base)"},
     "celda_vital_2": {"branch": "survival", "tier": 4, "label": "Celda Vital II", "cost": 0, "cores": 6,
                       "requires": "celda_vital", "desc": "Segunda celda de energía: el exotraje aguanta otro bloque completo",
-                      "effect": "5º bloque de vida (166 HP en total)"},
+                      "effect": "5º bloque de vida (+33% de la vida base)"},
     # Final de cada rama: ELIGE UNA de dos ("choice" = grupo). Comprar una bloquea la otra para toda la campaña.
     "cargador_tambor": {"branch": "offensive", "tier": 4, "label": "Cargador de Tambor", "cost": 0, "cores": 6,
                         "requires": "sobrecarga_balistica", "choice": "offensive_end",
