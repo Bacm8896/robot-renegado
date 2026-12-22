@@ -13,17 +13,20 @@ from src.mechanics.scenario import Scenario
 
 DIFF_COLORS = {"easy": (100, 255, 100), "medium": (255, 200, 50), "hard": (255, 100, 100), None: (180, 140, 255)}
 DIFF_LABELS = {"easy": "FÁCIL", "medium": "MEDIA", "hard": "DIFÍCIL", None: "CLÁSICO"}
+LABEL_COLORS = {"EXTREMO": (235, 90, 255)}      # etiquetas propias de un mapa ("label" en CAMPAIGN_MAPS)
 
 
 class CampaignMenuState(State):
     ROW_H = 118
     ROW_STEP = 128
+    VISIBLE = 4                                  # filas a la vista; con más mapas la lista se desplaza con la selección
 
     def enter(self, **kwargs):
         self.maps = list(U.CAMPAIGN_MAPS.keys()) + [None]          # el último: Acto 2 clásico (Fundición, por Alerta)
         self.current_index = 0
         self.selected_map = None
         self.notice = ""
+        self.scroll = 0
         run = self.game.campaign_run
         self.buttons = []
         for i, key in enumerate(self.maps):
@@ -35,14 +38,31 @@ class CampaignMenuState(State):
                 "name": cfg["name"] if cfg else "Asalto a la Fundición (clásico)",
                 "description": cfg["description"] if cfg else "El Acto 2 de siempre: 5 oleadas, bases según el Nivel de Alerta y la Fundición",
                 "difficulty": cfg["difficulty"] if cfg else None,
+                "label": (cfg.get("label") if cfg else None) or DIFF_LABELS[cfg["difficulty"] if cfg else None],
                 "rect": pygame.Rect(100, 118 + i * self.ROW_STEP, 1080, self.ROW_H),
                 "selected": i == 0,
+                "visible": True,
             })
+        self._layout()
 
     # --- selección ---
     def _update_selection(self):
         for i, button in enumerate(self.buttons):
             button["selected"] = i == self.current_index
+        self._layout()
+
+    def _layout(self):
+        """Coloca las filas a la vista: la selección siempre queda dentro de las VISIBLE filas."""
+        n = len(self.buttons)
+        self.scroll = max(0, min(self.scroll, n - self.VISIBLE))
+        if self.current_index < self.scroll:
+            self.scroll = self.current_index
+        elif self.current_index >= self.scroll + self.VISIBLE:
+            self.scroll = self.current_index - self.VISIBLE + 1
+        for i, button in enumerate(self.buttons):
+            row = i - self.scroll
+            button["visible"] = 0 <= row < self.VISIBLE
+            button["rect"] = pygame.Rect(100, 118 + row * self.ROW_STEP, 1080, self.ROW_H)
 
     def start_campaign(self, key):
         """Fija el mapa y empieza el Acto 2. CampaignRun.start_map reinicia el reloj, los premios, la niebla, las bases
@@ -70,9 +90,12 @@ class CampaignMenuState(State):
                 self.start_campaign(self.buttons[self.current_index]["key"])
             elif event.key == pygame.K_ESCAPE:
                 self.game.machine.transition(GameState.ACT_2_BASE)      # volver al Terminal Táctico
+        elif event.type == pygame.MOUSEWHEEL:
+            self.current_index = max(0, min(len(self.buttons) - 1, self.current_index - event.y))
+            self._update_selection()
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             for i, button in enumerate(self.buttons):
-                if button["rect"].collidepoint(event.pos):
+                if button["visible"] and button["rect"].collidepoint(event.pos):
                     self.current_index = i
                     self._update_selection()
                     self.start_campaign(button["key"])
@@ -114,8 +137,10 @@ class CampaignMenuState(State):
                  C.DARK_GRAY, shadow=False)
         mouse = pygame.mouse.get_pos()
         for button in self.buttons:
+            if not button["visible"]:
+                continue
             rect, diff = button["rect"], button["difficulty"]
-            color = DIFF_COLORS[diff]
+            color = LABEL_COLORS.get(button["label"], DIFF_COLORS[diff])
             selected = button["selected"] or rect.collidepoint(mouse)
             hud.panel(screen, rect, C.GREEN if selected else (80, 110, 150))
             if selected:
@@ -123,7 +148,7 @@ class CampaignMenuState(State):
             locked = button["locked"]
             title_color = C.DARK_GRAY if locked else (C.GREEN if selected else C.WHITE)
             hud.text(screen, button["name"], (rect.x + 20, rect.y + 10), "m", title_color)
-            hud.text(screen, DIFF_LABELS[diff], (rect.right - 120, rect.y + 12), "m", C.DARK_GRAY if locked else color)
+            hud.text(screen, button["label"], (rect.right - 120, rect.y + 12), "m", C.DARK_GRAY if locked else color)
             if locked:
                 self._draw_lock(screen, (rect.right - 160, rect.y + 24))
                 need = U.CAMPAIGN_MAPS[self.game.campaign_run.required_map(button["key"])]["name"]
@@ -135,6 +160,11 @@ class CampaignMenuState(State):
             for j, line in enumerate(self.summary(button)):
                 hud.text(screen, line, (rect.x + 20, rect.y + 66 + j * 20), "s",
                          (80, 90, 105) if locked else (120, 160, 190), shadow=False)
+        if self.scroll > 0:
+            hud.text(screen, "↑ más mapas", (1070, 100), "s", C.DARK_GRAY, shadow=False)
+        if self.scroll + self.VISIBLE < len(self.buttons):
+            hud.text(screen, "↓ más mapas", (1070, 118 + self.VISIBLE * self.ROW_STEP - 6), "s",
+                     C.DARK_GRAY, shadow=False)
         if self.notice:
             hud.text(screen, self.notice, (C.WINDOW_WIDTH // 2, C.WINDOW_HEIGHT - 54), "s", C.ORANGE, center=True)
         hud.text(screen, "↑/↓ navegar · ENTER o clic: comenzar · ESC: volver al Terminal",

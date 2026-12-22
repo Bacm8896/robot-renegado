@@ -555,10 +555,16 @@ ENEMY_BASES = {
         "medium_guard": [("muro", (-150, 0), "wall"), ("muro", (0, 0), "wall"), ("muro", (150, 0), "wall"),
                          ("torreta_pesada", (-90, 200), "sentinel"), ("torreta_pesada", (90, 200), "sentinel"),
                          ("generador", (-100, -80), "generator")],
+        # (derivado) mapas 4 y 5 (CAMPAIGN_MAPS[...]["garrison"]): la difícil con 3 centinelas pesadas y una ligera detrás
+        "elite_guard": [("muro", (-180, 0), "wall"), ("muro", (-60, 0), "wall"), ("muro", (60, 0), "wall"),
+                        ("muro", (180, 0), "wall"), ("torreta_pesada", (-150, 220), "sentinel"),
+                        ("torreta_pesada", (0, 240), "sentinel"), ("torreta_pesada", (150, 220), "sentinel"),
+                        ("torreta_ligera", (0, -200), "sentinel"), ("generador", (0, -100), "generator")],
     },
     # (derivado) vida de las piezas de una guarnición según su papel (si no figura, la de "structures"): el generador del
     # mapa 2 aguanta a la flota que traes del mapa 1, así que hay que abrirse paso por sus centinelas.
-    "garrison_hp": {"medium_guard": {"generator": 450, "sentinel": 450}},
+    "garrison_hp": {"medium_guard": {"generator": 450, "sentinel": 450},
+                    "elite_guard": {"generator": 700, "sentinel": 650}},
     # Fase 6 · al caer el núcleo: detonación (visual) y evacuación hacia el borde del mapa (no es una oleada).
     "evacuation": {
         "blast_radius": 300, "spawn_radius": 200,
@@ -695,7 +701,79 @@ CAMPAIGN_MAPS = {
         "break_time": 20,
         "total_duration": 1200,
     },
-    # Plantilla para futuras expansiones: "map_4_convergence": {...}, "map_5_nexus": {...}
+    # (derivado) mapa 4: tu Centro de Control en el centro y 4 bases en pinza (2 al norte, 1 al oeste, 1 al este): las
+    # oleadas llegan por tres lados. Sin Fundición: se gana al caer las 4 bases. Mezcla "elite": más Arietes y Tanques.
+    "map_4_convergence": {
+        "name": "Convergencia",
+        "description": "Pinza triple: 4 bases enemigas te rodean por el norte, el oeste y el este",
+        "difficulty": "hard",
+        "label": "EXTREMO",                   # (derivado) etiqueta del menú (si no figura, la de la dificultad)
+        "wave_mix": "elite",                  # (derivado) mezcla de CAMPAIGN_WAVE_MIX (si no figura, la de la dificultad)
+        "map_id": 4,
+        "map_size": (2750, 2000),
+        "enemy_bases": 4,
+        "player_base": (1375, 1300),
+        "outer_deposits": ((460, -430), (-460, -430), (0, 450)),
+        "garrison": "elite_guard",          # (derivado) 3 centinelas pesadas y una ligera, con más vida
+        "foundry": False,
+        "enemy_spawn_positions": [
+            {"x": 900, "y": 188, "id": "base_4a"},
+            {"x": 1850, "y": 188, "id": "base_4b"},
+            {"x": 250, "y": 1150, "id": "base_4c"},
+            {"x": 2500, "y": 1150, "id": "base_4d"},
+        ],
+        "wave_small_sizes": [3, 4, 4, 5, 5, 6, 6, 7],
+        "wave_big_interval": 5,
+        "wave_big_sizes": [10, 14, 18, 22],
+        "wave_growth": (2, 4),           # (derivado) +enemigos por vuelta: (pequeñas, grandes tras la última)
+        "rewards": [
+            {"type": "AURA_PART", "id": "AURA_PART_4"},
+            {"type": "PLAYER_UPGRADE", "id": "PLAYER_UPGRADE_3"},
+            {"type": "PLAYER_UPGRADE", "id": "PLAYER_UPGRADE_4"},
+            {"type": "DRONE_UPGRADE", "id": "DRONE_UPGRADE_BOMBER"},
+        ],
+        "break_time": 20,
+        "total_duration": 1500,
+    },
+    # (derivado) mapa 5, cierre de la campaña: 5 bases (3 al norte, 2 al sur) y la Fundición al este; asalto como el mapa 3.
+    "map_5_nexus": {
+        "name": "El Nexo",
+        "description": "Asalto final: 5 bases enemigas y la Fundición Renegada",
+        "difficulty": "hard",
+        "label": "EXTREMO",
+        "wave_mix": "elite",
+        "map_id": 5,
+        "map_size": (3000, 2250),
+        "enemy_bases": 5,
+        "player_base": (525, 1125),
+        "outer_deposits": ((460, -430), (460, 430), (-300, -500)),
+        "garrison": "elite_guard",          # (derivado) 3 centinelas pesadas y una ligera, con más vida
+        "foundry": True,
+        "foundry_pos": (2600, 1125),
+        "assault_interval": 40.0,
+        "base_respite": 30.0,
+        "assault_kill_scrap": 10,
+        "enemy_spawn_positions": [
+            {"x": 700, "y": 188, "id": "base_5a"},
+            {"x": 1500, "y": 188, "id": "base_5b"},
+            {"x": 2300, "y": 188, "id": "base_5c"},
+            {"x": 1500, "y": 1850, "id": "base_5d"},
+            {"x": 2300, "y": 1850, "id": "base_5e"},
+        ],
+        "wave_small_sizes": [4, 4, 5, 5, 6, 7, 7, 8],
+        "wave_big_interval": 5,
+        "wave_big_sizes": [12, 16, 20, 24],
+        "wave_growth": (2, 4),
+        "rewards": [
+            {"type": "AURA_PART", "id": "AURA_PART_5"},
+            {"type": "AURA_PART", "id": "AURA_PART_6"},
+            {"type": "PLAYER_UPGRADE", "id": "PLAYER_UPGRADE_5"},
+            {"type": "PLAYER_UPGRADE", "id": "PLAYER_UPGRADE_6"},
+            {"type": "DRONE_UPGRADE", "id": "DRONE_UPGRADE_TROOPER"},
+        ],
+        "break_time": 20,
+        "total_duration": 1800,
+    },
 }
 
 # Desbloqueo progresivo de estructuras (derivado): la Base Central solo empieza con Muro, Pilón y Torreta Ligera. El resto se
@@ -767,6 +845,9 @@ CAMPAIGN_WAVE_MIX = {
                "big": {"soldier_every": 3, "ariete_every": 5, "tank_every": 0}},
     "hard": {"small": {"soldier_every": 2, "ariete_every": 0, "tank_every": 0},
              "big": {"soldier_every": 2, "ariete_every": 5, "tank_every": 8}},
+    # (derivado) mapas 4 y 5 ("wave_mix"): un Ariete en las pequeñas desde 7 enemigos y más pesados en las grandes
+    "elite": {"small": {"soldier_every": 2, "ariete_every": 7, "tank_every": 0},
+              "big": {"soldier_every": 2, "ariete_every": 4, "tank_every": 6}},
 }
 
 # --- Voz de la Fundición (FORJA) y recuerdos de AURA (derivado) -------------------------------------------------
@@ -864,8 +945,10 @@ REWARD_REGEN_DELAY = PLAYER["regen_delay"]   # s sin recibir daño antes de rege
 CAMPAIGN_REWARD_FALLBACK = {"cores": 2}      # si el premio ya lo tenías: núcleos de plasma de consolación
 # Fase 6 · anti-farmeo: premio por GANAR un mapa, solo la primera vez (chatarra, núcleos). En un mapa ya ganado tampoco
 # pagan las bases destruidas ni la consolación de premios repetidos. (derivado)
-CAMPAIGN_MAP_REWARDS = {"map_1_infiltration": (100, 3), "map_2_push": (150, 4), "map_3_siege": (200, 5)}
-CAMPAIGN_MAP_ALLOY = {"map_1_infiltration": 2, "map_2_push": 3, "map_3_siege": 4}     # Aleación del primer viaje (derivado)
+CAMPAIGN_MAP_REWARDS = {"map_1_infiltration": (100, 3), "map_2_push": (150, 4), "map_3_siege": (200, 5),
+                        "map_4_convergence": (250, 6), "map_5_nexus": (300, 8)}
+CAMPAIGN_MAP_ALLOY = {"map_1_infiltration": 2, "map_2_push": 3, "map_3_siege": 4, "map_4_convergence": 5,
+                      "map_5_nexus": 6}     # Aleación del primer viaje (derivado)
 # Aleación extra (solo la primera vez que se gana cada mapa, anti-farmeo): +1 garantizada al derribar un Tanque pesado desde la
 # oleada "tank_min_wave", y +2 al superar el mapa con el Centro de Control por encima de "clear_core_hp" de vida. (derivado)
 ALLOY_BONUS = {"tank_drop": 1, "tank_min_wave": 4, "clear_reward": 2, "clear_core_hp": 0.75}
@@ -875,7 +958,8 @@ DAMAGE_REDUCTION_CAP = 0.35
 
 
 def campaign_wave_roster(size, difficulty, big=False):
-    """Lista de tipos de enemigo de una oleada de `size` unidades (ver CAMPAIGN_WAVE_MIX)."""
+    """Lista de tipos de enemigo de una oleada de `size` unidades (ver CAMPAIGN_WAVE_MIX). `difficulty` es la clave de la
+    mezcla: la dificultad del mapa o su "wave_mix"."""
     mix = CAMPAIGN_WAVE_MIX[difficulty]["big" if big else "small"]
     roster = []
     for i in range(1, size + 1):
@@ -905,10 +989,10 @@ def campaign_wave_entry(cfg, n):
         sizes = cfg["wave_big_sizes"]
         size = sizes[min(cycle, len(sizes) - 1)] + max(0, cycle - (len(sizes) - 1)) * g_big
         size = min(size, CAMPAIGN_WAVE_CAP)
-        return ("big", size, campaign_wave_roster(size, cfg["difficulty"], big=True))
+        return ("big", size, campaign_wave_roster(size, cfg.get("wave_mix", cfg["difficulty"]), big=True))
     sizes = cfg["wave_small_sizes"]
     size = min(sizes[(cycle * interval + pos) % len(sizes)] + cycle * g_small, CAMPAIGN_WAVE_CAP)
-    return ("small", size, campaign_wave_roster(size, cfg["difficulty"]))
+    return ("small", size, campaign_wave_roster(size, cfg.get("wave_mix", cfg["difficulty"])))
 
 
 def campaign_assault_after(cfg):

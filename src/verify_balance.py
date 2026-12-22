@@ -125,7 +125,20 @@ GAME_BIBLE = {
                         "small": [3, 3, 4, 4, 5, 6, 6, 7], "big": [8, 12, 15, 20], "total": 1200,
                         "rewards": ["AURA_PART_3", "PLAYER_UPGRADE_2", "DRONE_UPGRADE_ATTACK"], "growth": (2, 4),
                         "assault_interval": 40.0, "base_respite": 30.0, "assault_kill_scrap": 10},
+        # (derivado) mapas 4 y 5: mezcla "elite" (más Arietes y Tanques); el 5 cierra la campaña con la Fundición
+        "map_4_convergence": {"difficulty": "hard", "map_size": (2750, 2000), "player_base": (1375, 1300), "bases": 4,
+                              "small": [3, 4, 4, 5, 5, 6, 6, 7], "big": [10, 14, 18, 22], "total": 1500,
+                              "rewards": ["AURA_PART_4", "PLAYER_UPGRADE_3", "PLAYER_UPGRADE_4", "DRONE_UPGRADE_BOMBER"],
+                              "growth": (2, 4), "wave_mix": "elite", "garrison": "elite_guard"},
+        "map_5_nexus": {"difficulty": "hard", "map_size": (3000, 2250), "player_base": (525, 1125), "bases": 5,
+                        "small": [4, 4, 5, 5, 6, 7, 7, 8], "big": [12, 16, 20, 24], "total": 1800,
+                        "rewards": ["AURA_PART_5", "AURA_PART_6", "PLAYER_UPGRADE_5", "PLAYER_UPGRADE_6",
+                                    "DRONE_UPGRADE_TROOPER"], "growth": (2, 4), "wave_mix": "elite", "garrison": "elite_guard",
+                        "assault_interval": 40.0, "base_respite": 30.0, "assault_kill_scrap": 10},
     },
+    # (derivado) mezclas de oleada propias de un mapa ("wave_mix"): cada cuántos enemigos sale un pesado
+    "wave_mixes": {"elite": {"small": {"soldier_every": 2, "ariete_every": 7, "tank_every": 0},
+                             "big": {"soldier_every": 2, "ariete_every": 4, "tank_every": 6}}},
     "campaign_break": 20,                       # respiro entre oleadas (antes 30: el ritmo se caía)
     "campaign_wave_cap": 30,
     # Premio a elegir al destruir una base (derivado)
@@ -173,7 +186,8 @@ GAME_BIBLE = {
     # Economía separada (chatarra / núcleos / aleación) y prioridades de VULCANO
     "economy": {
         "alloy_initial": 0, "drone_upgrade_alloy": 2, "base_alloy": 1,
-        "map_alloy": {"map_1_infiltration": 2, "map_2_push": 3, "map_3_siege": 4},
+        "map_alloy": {"map_1_infiltration": 2, "map_2_push": 3, "map_3_siege": 4, "map_4_convergence": 5,
+                      "map_5_nexus": 6},
         "vulcano": {"repair_rate": 80, "threshold": 0.5, "scrap_per_hp": 0.095, "scrap_reserve": 25,
                     "priority": (("core",), ("pylon", "tower", "balista"), ("wall", "compuerta"))},
         "chassis_install_cost": 0,
@@ -186,7 +200,8 @@ GAME_BIBLE = {
                      "hard": {"muro": 4, "torreta_pesada": 2, "generador": 1}},
         "evacuation": {"easy": {"scout": 4}, "medium": {"scout": 6, "soldier": 1},
                        "hard": {"scout": 8, "soldier": 2, "ariete": 1}},
-        "map_rewards": {"map_1_infiltration": (100, 3), "map_2_push": (150, 4), "map_3_siege": (200, 5)},
+        "map_rewards": {"map_1_infiltration": (100, 3), "map_2_push": (150, 4), "map_3_siege": (200, 5),
+                        "map_4_convergence": (250, 6), "map_5_nexus": (300, 8)},
         "vulcano_fixed_profile": "medium", "cover_bonus_per_wall": 0.05,
         "vulcano_grace_time": 3.0, "vulcano_low_hp_warning": 0.3,
     },
@@ -563,6 +578,12 @@ def verify():
         big_iv = want.get("big_interval", B["campaign_big_interval"])          # el mapa 1 adelanta su grande
         _cmp(problems, f"CAMPAIGN_MAPS[{key}].wave_big_interval", cfg["wave_big_interval"], big_iv)
         _cmp(problems, f"CAMPAIGN_MAPS[{key}].garrison", cfg.get("garrison"), want.get("garrison"))
+        _cmp(problems, f"CAMPAIGN_MAPS[{key}].wave_mix", cfg.get("wave_mix"), want.get("wave_mix"))
+        if cfg.get("wave_mix") is not None and cfg["wave_mix"] not in U.CAMPAIGN_WAVE_MIX:
+            problems.append(f"CAMPAIGN_MAPS[{key}]: mezcla {cfg['wave_mix']} sin definir en CAMPAIGN_WAVE_MIX")
+        for slot in cfg["enemy_spawn_positions"]:                                # la guarnición (+y) y la puerta caben
+            if slot["y"] + 300 > h_:
+                problems.append(f"CAMPAIGN_MAPS[{key}]: base {slot['id']} demasiado cerca del borde sur")
         if cfg.get("garrison") is not None and cfg["garrison"] not in U.ENEMY_BASES["garrison"]:
             problems.append(f"CAMPAIGN_MAPS[{key}]: guarnición {cfg['garrison']} sin definir en ENEMY_BASES")
         _cmp(problems, f"CAMPAIGN_MAPS[{key}].assault_interval", cfg.get("assault_interval"), want.get("assault_interval"))
@@ -587,6 +608,10 @@ def verify():
         _cmp(problems, "UNITS.CAMPAIGN_WAVE_CAP", U.CAMPAIGN_WAVE_CAP, B["campaign_wave_cap"])
         _cmp(problems, f"CAMPAIGN_MAPS[{key}].spawn_interval", cfg.get("spawn_interval", U.CAMPAIGN_SPAWN_INTERVAL),
              B["campaign_spawn_interval"])
+    for mix_, want in B["wave_mixes"].items():
+        _cmp(problems, f"UNITS.CAMPAIGN_WAVE_MIX[{mix_}]", U.CAMPAIGN_WAVE_MIX.get(mix_), want)
+    used_ = [r["id"] for cfg_ in U.CAMPAIGN_MAPS.values() for r in cfg_["rewards"]]
+    _cmp(problems, "CAMPAIGN_MAPS: ningún premio se repite entre mapas", len(used_), len(set(used_)))
     BB = B["boons"]                                                             # premio a elegir
     _cmp(problems, "BASE_BOONS (ids)", list(U.BASE_BOONS), BB["ids"])
     _cmp(problems, "BOON_CHOICES", U.BOON_CHOICES, BB["choices"])
