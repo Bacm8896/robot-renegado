@@ -51,6 +51,7 @@ from src.ui.dialogue_box import DialogueBox
 from src.ui.hints import HintManager
 from src.ui.tooltips import TooltipManager, node_card
 from src.ui.hud import HUD
+from src.ui.text_fit import clip, fit_px, wrap_px
 from src.config import UNITS as U
 
 
@@ -81,34 +82,6 @@ def tree_layout():
         for i, node in enumerate(U.UPGRADES_TREE[branch]):
             rects[node] = pygame.Rect(x + 8, NODE_TOP + i * NODE_STEP, NODE_W - 8, NODE_H)
     return rects
-
-
-def fit_px(hud, text, width, size="s"):
-    """`text` recortado con «…» para que quepa en `width` píxeles con la fuente `size` del HUD."""
-    if hud._render(size, text, C.WHITE).get_width() <= width:
-        return text
-    while text and hud._render(size, text + "…", C.WHITE).get_width() > width:
-        text = text[:-1]
-    return text.rstrip() + "…"
-
-
-def wrap_px(hud, text, width, size="s"):
-    """Parte `text` en líneas que caben en `width` píxeles con la fuente `size` del HUD."""
-    lines, cur = [], ""
-    for word in text.split():
-        cand = f"{cur} {word}".strip()
-        if cur and hud._render(size, cand, C.WHITE).get_width() > width:
-            lines.append(cur)
-            cur = word
-        else:
-            cur = cand
-    if cur:
-        lines.append(cur)
-    return lines
-
-
-def _clip(text, n):
-    return text if len(text) <= n else text[:n - 1] + "…"
 
 
 class InterludeState(State):
@@ -193,10 +166,10 @@ class InterludeState(State):
             hud.panel(screen, rect, border)
             if rect.collidepoint(mouse) and not owned:
                 pygame.draw.rect(screen, border, rect, 3)
-            hud.text(screen, _clip(dt["name"].replace("Dron ", "Dron "), 18), (rect.x + 6, rect.y + 3), "s",
+            hud.text(screen, clip(dt["name"].replace("Dron ", "Dron "), 18), (rect.x + 6, rect.y + 3), "s",
                      C.GREEN if owned else C.WHITE, shadow=False)
             if owned:
-                hud.text(screen, _clip(dt["upgrade_description"], 18), (rect.x + 6, rect.y + 21), "s", C.GREEN, shadow=False)
+                hud.text(screen, clip(dt["upgrade_description"], 18), (rect.x + 6, rect.y + 21), "s", C.GREEN, shadow=False)
             else:
                 hud.cost_row(screen, (rect.x + 6, rect.y + 21), alloy=spec["alloy"],
                              afford=(True, True, True, r.alloy >= spec["alloy"]))
@@ -268,9 +241,9 @@ class InterludeState(State):
             hud.text(screen, f"[{spec['index']}] {spec['name'].upper()}", (rect.x + 10, rect.y + 4), "s", color)
             tag = f"Nivel {r.op_level(op)} · {state}"
             hud.text(screen, tag, (rect.right - 10 - hud._render("s", tag, color).get_width(), rect.y + 4), "s", color)
-            hud.text(screen, _clip(spec["summary"], 68), (rect.x + 10, rect.y + 22), "s", fg, shadow=False)
+            hud.text(screen, clip(spec["summary"], 68), (rect.x + 10, rect.y + 22), "s", fg, shadow=False)
             first = "" if cleared else f" · +{spec['first_bonus']} 1ª vez"
-            hud.text(screen, _clip(spec["loot_text"] + first, 68), (rect.x + 10, rect.y + 39), "s",
+            hud.text(screen, clip(spec["loot_text"] + first, 68), (rect.x + 10, rect.y + 39), "s",
                      C.YELLOW if unlocked else C.DARK_GRAY, shadow=False)
         rect, ready = self.proceed_rect, r.initial_done
         hud.panel(screen, rect, C.CYAN if ready else C.DARK_GRAY)
@@ -353,15 +326,15 @@ class InterludeState(State):
         self._draw_drone_upgrades(screen, mouse)
         self._draw_turret_tech(screen, mouse)
         if self.upgrade_msg:
-            hud.text(screen, _clip(self.upgrade_msg, 70), (640, 640), "s", C.MAGENTA)
+            hud.text(screen, clip(self.upgrade_msg, 70), (640, 640), "s", C.MAGENTA)
         elif not r.owns("gatillo_automatico"):
             hud.text(screen, "Mejora: Gatillo Automático para fuego continuo", (640, 640), "s", C.CYAN)
         hist_y = self.proceed_rect.bottom + 8
         hud.text(screen, "HISTORIAL DE OPERACIONES", (60, hist_y), "s", C.CYAN)
         for i, entry in enumerate(r.history[-3:] or ["(sin registros)"]):              # las 3 últimas
-            hud.text(screen, _clip("> " + entry, 70), (60, hist_y + 20 + i * 20), "s", C.WHITE)
+            hud.text(screen, clip("> " + entry, 70), (60, hist_y + 20 + i * 20), "s", C.WHITE)
         for i, line in enumerate(self.game.report):
-            hud.text(screen, _clip(line, 62), (640, 644 + i * 20), "s", C.MAGENTA)
+            hud.text(screen, clip(line, 62), (640, 644 + i * 20), "s", C.MAGENTA)
         # tooltip de la mejora bajo el ratón (0,5 s de retardo)
         tt = self.game.tooltips
         hovered = next((n for n, rc in self.node_rects.items() if rc.collidepoint(mouse)), None)
@@ -1092,8 +1065,8 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         pygame.draw.rect(surf, (0, 255, 150), surf.get_rect(), 3)
         reward = pop["reward"]
         hud.text(surf, "¡REWARD DESBLOQUEADO!", (16, 8), "m", (0, 255, 150))
-        hud.text(surf, _clip(reward["name"], 44), (16, 40), "m", (200, 255, 200))
-        hud.text(surf, _clip(reward["description"], 48), (16, 72), "s", (150, 210, 170), shadow=False)
+        hud.text(surf, clip(reward["name"], 44), (16, 40), "m", (200, 255, 200))
+        hud.text(surf, clip(reward["description"], 48), (16, 72), "s", (150, 210, 170), shadow=False)
         surf.set_alpha(alpha)
         screen.blit(surf, (C.WINDOW_WIDTH // 2 - 220, 96))
 
@@ -1581,21 +1554,21 @@ class VictoryState(State):
         title, line, color = victory_texts(res)
         hud.text(screen, "¡VICTORIA!", (C.WINDOW_WIDTH // 2, 120), "xl", C.CYAN, center=True)
         hud.text(screen, title, (C.WINDOW_WIDTH // 2, 190), "l", color, center=True)
-        hud.text(screen, _clip(line, 130), (C.WINDOW_WIDTH // 2, 232), "s", C.MAGENTA, center=True)
+        hud.text(screen, clip(line, 130), (C.WINDOW_WIDTH // 2, 232), "s", C.MAGENTA, center=True)
         result = self.game.campaign_run.last_result_message if not classic else ""
         if result:                                                             # premio del mapa (solo el primer viaje)
             hud.text(screen, result, (C.WINDOW_WIDTH // 2, 256), "m",
                      (0, 255, 150) if result.startswith("Primer") else C.DARK_GRAY, center=True)
         for i, ln in enumerate(self.game.end_stats):                          # columna izquierda: estadísticas
-            hud.text(screen, _clip(ln, 78), (50, 290 + i * 26), "s", C.WHITE)
+            hud.text(screen, clip(ln, 78), (50, 290 + i * 26), "s", C.WHITE)
         x, y = 790, 290                                                        # columna derecha: rewards y progreso
         hud.text(screen, "REWARDS OBTENIDOS" if not classic else "PROGRESO", (x, y), "m", (0, 255, 150))
         y += 32
         if not classic:
             for rid in res.campaign_rewards or []:
                 spec = U.REWARD_DEFINITIONS[rid]
-                hud.text(screen, _clip("> " + spec["name"], 44), (x, y), "s", (100, 255, 150))
-                hud.text(screen, _clip(spec["description"], 50), (x + 14, y + 17), "s", (140, 180, 150), shadow=False)
+                hud.text(screen, clip("> " + spec["name"], 44), (x, y), "s", (100, 255, 150))
+                hud.text(screen, clip(spec["description"], 50), (x + 14, y + 17), "s", (140, 180, 150), shadow=False)
                 y += 40
             if not res.campaign_rewards:
                 hud.text(screen, "(ninguno nuevo: ya los tenías)", (x, y), "s", C.DARK_GRAY)
