@@ -13,6 +13,7 @@ from src.ui import structure_art as art
 
 
 class Vulcano(GameSprite):
+    cost_mult = 1.0                         # pieza 4/6 del chasis de AURA: chatarra por HP reparado x0,70 (aura_chassis)
     layer = 5
     casts_shadow = True
     shadow_lift = 3                         # meca sobre orugas: la sombra pegada al suelo
@@ -221,7 +222,7 @@ class Vulcano(GameSprite):
         reserve = C.VULCANO_SCRAP_RESERVE
         if target is not None and resources.metal > reserve:
             amount = min(C.VULCANO_REPAIR_RATE * dt, target.max_hp - target.hp)
-            debt = self.debt + amount * C.VULCANO_METAL_PER_HP
+            debt = self.debt + amount * C.VULCANO_METAL_PER_HP * Vulcano.cost_mult
             whole = int(debt)
             if resources.metal - whole >= reserve:                 # el pago no cruza la reserva básica
                 if whole > 0:

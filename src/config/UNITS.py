@@ -190,8 +190,15 @@ REWARD_NODE_NAMES = {"PLAYER_UPGRADE_1": "Armor_Light", "PLAYER_UPGRADE_2": "Spe
                      "PLAYER_UPGRADE_6": "Health_Reinforced"}
 
 # --- Chasis de AURA (Prioridad 2): utilidad de los componentes instalados en la Base Central -----------------
+# Cada pieza INSTALADA da una habilidad (se notan en modo Comandante: mapas de campaña y asedio). Las piezas llegan al
+# ritmo de la campaña: 2 en el Acto 1 (jefe del Almacén 4 y portador de la Plaza) y 1 por mapa del 1 al 4 (premio de una
+# base). Los Arietes de los mapas y las incursiones ya no las sueltan: dan CHASSIS_SURPLUS. (derivado)
 AURA_CHASSIS = {
+    "warn_parts": 1, "warn_lead": 10.0,               # 1/6: AURA avisa de la próxima oleada 10 s antes
+    "aim_parts": 2, "turret_damage": 0.10,            # 2/6: torretas +10% de daño
     "scan_parts": 3,          # 3/6: escaneo táctico (el radar marca todos los depósitos, el alijo y el extractor de plasma)
+    "repair_parts": 4, "repair_cost_mult": 0.70,      # 4/6: VULCANO repara un 30% más barato
+    "signal_parts": 5, "drone_speed": 0.15,           # 5/6: drones de la Fábrica +15% de velocidad
     "drone_parts": 6,         # 6/6: AURA combate en el Acto 2 como dron autónomo
 }
 
@@ -781,7 +788,7 @@ CAMPAIGN_MAPS = {
         "wave_big_sizes": [12, 16, 20, 24],
         "wave_growth": (2, 4),
         "rewards": [
-            {"type": "AURA_PART", "id": "AURA_PART_5"},
+            {"type": "DRONE_UPGRADE", "id": "DRONE_UPGRADE_RECON"},
             {"type": "AURA_PART", "id": "AURA_PART_6"},
             {"type": "PLAYER_UPGRADE", "id": "PLAYER_UPGRADE_5"},
             {"type": "PLAYER_UPGRADE", "id": "PLAYER_UPGRADE_6"},
@@ -922,10 +929,11 @@ BOON_AUTO_PICK = 15.0
 # recompensa, aparte de los comprables del árbol); DRONE_UPGRADE = versión mejorada de la mejora del dron (se suma al
 # máximo de lo comprado). 6 AURA + 6 Operador + 4 drones = 16.
 _AURA_PARTS = (
-    ("Núcleo de procesamiento", "Habilita escaneo táctico"), ("Módulo de análisis", "Mejora precisión"),
-    ("Unidad de control", "Activa dron autónomo"), ("Matriz de memoria", "Expansión datos"),
-    ("Procesador de señal", "Mejora comunicación"), ("Cristal de poder", "Chasis completado"),
+    ("Núcleo de procesamiento", "AURA avisa de cada oleada 10 s antes"), ("Módulo de análisis", "Torretas +10% de daño"),
+    ("Unidad de control", "Escaneo táctico: el radar marca depósitos"), ("Matriz de memoria", "VULCANO repara un 30% más barato"),
+    ("Procesador de señal", "Drones +15% de velocidad"), ("Cristal de poder", "AURA combate a tu lado como dron"),
 )
+AURA_PART_INFO = _AURA_PARTS             # (nombre, efecto) de la pieza n en AURA_PART_INFO[n - 1]
 # Con las 6 piezas del chasis de AURA ya recuperadas (o en el suelo), lo que llevaría otra pieza suelta esto. (derivado)
 CHASSIS_SURPLUS = {"scrap": 30, "cores": 1}
 REWARD_DEFINITIONS = {

@@ -14,7 +14,6 @@ import config as C
 from src.core.audio_manager import audio
 from src.entities import WorldRefs
 from src.entities.ai_ally import AIAlly
-from src.entities.chassis import ChassisPart
 from src.entities.drones import AuraDrone
 from src.entities.enemy_base import EnemyBase, base_positions, bases_for_alert
 from src.entities.core_item import CoreItem
@@ -31,7 +30,7 @@ from src.entities.factory import explorer_cap, explorer_count, fleet_capacity
 from src.managers.resource_manager import CampaignRun, ResourceManager
 from src.managers.state_machine import FIRST_STATE_OF, GameState, State, StateMachine, SubAct
 from src.map.game_map import Camera, GameMap
-from src.mechanics import combat
+from src.mechanics import aura_chassis, combat
 from src.mechanics.base_layout import capture_base, restore_base
 from src.mechanics import save_manager as saves
 from src.mechanics.commander import Absent, NoOperator
@@ -320,7 +319,7 @@ class InterludeState(State):
         self._draw_board(screen, mouse)
 
         hud.progress_bar.draw(hud, screen, (640, 196), r)
-        hud.text(screen, "MEJORAS DEL OPERADOR · clic para comprar", (640, 224), "m", C.CYAN)
+        hud.text(screen, "MEJORAS DEL OPERADOR · se notan en incursiones", (640, 224), "m", C.CYAN)
         hud.text(screen, "DRONES DE LA FÁBRICA · mejoras permanentes", (640, 558), "s", C.CYAN)
         for branch, (x, title) in TREE_COLUMNS.items():
             hud.text(screen, title, (x, 250), "s", C.MAGENTA if branch == "offensive" else C.CYAN)
@@ -368,6 +367,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         self.sub_act = SubAct.S2_2 if self.assault else SubAct.S2_1
         retried = self.game.begin_sub_act(self.sub_act)
         self.res = self.game.resources
+        aura_chassis.apply(self.res)   # habilidades de las piezas de AURA instaladas (torretas, VULCANO, drones)
         run = self.res.campaign_run
         if retried and not self.assault:                   # reintento del mapa: base, drones y AURA como al empezarlo
             run.start_map(self.res.campaign_map, res=self.res)
@@ -472,6 +472,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         self.boon_energy = 0           # energía extra del premio «Red sobrecargada»
         self.boon_rects = []
         Building.damage_boost = 0.0    # las ventajas del mapa anterior no viajan
+        self.aura_warned = set()       # pieza 1/6: oleadas que AURA ya anunció
         self.forja_said = set()        # frases únicas de FORJA ya dichas en este mapa
         self.forja_cd = 0.0            # enfriamiento de la burla por carroñeros
         self.upgrade_manager = UpgradeManager(self.res)     # vista del árbol del Operador y de los rewards
@@ -533,14 +534,9 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
             self.res.add_alloy(U.ALLOY_BONUS["tank_drop"])
             self.ally.say(f"¡Tanque pesado destruido! +{U.ALLOY_BONUS['tank_drop']} aleación militar.", 4)
         cores = roll_core_drop(enemy.enemy_type)                        # Núcleos de Plasma: Ariete 1, Tanque 2 (50%)
-        if enemy.enemy_type == "ariete":                   # los Arietes de la Fundicion llevan piezas del chasis
-            if self.res.chassis_part_due(len(self.world.parts)):
-                part = ChassisPart(enemy.pos, self.res.chassis_found + len(self.world.parts))
-                self.world.parts.add(part)
-                self.all_sprites.add(part)
-            else:                                          # chasis completo (6/6): la pieza sobrante vale chatarra y núcleos
-                self._drop_scrap(enemy.pos + Vector2(-14, 10), U.CHASSIS_SURPLUS["scrap"])
-                cores += U.CHASSIS_SURPLUS["cores"]
+        if enemy.enemy_type == "ariete":                   # los Arietes de la Fundición llevan chatarra y núcleos: las piezas
+            self._drop_scrap(enemy.pos + Vector2(-14, 10), U.CHASSIS_SURPLUS["scrap"])     # del chasis llegan con las bases
+            cores += U.CHASSIS_SURPLUS["cores"]
         if cores:
             item = CoreItem(enemy.pos + Vector2(14, 10), cores)
             self.world.core_items.add(item)
@@ -826,6 +822,19 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
                 self.ally.say(U.AURA_FORJA_REVEAL, 7, sender="AURA")
         return line
 
+    def _aura_wave_warning(self):
+        """Pieza 1/6 del chasis: AURA avisa de la próxima oleada AURA_CHASSIS["warn_lead"] s antes (una vez cada una)."""
+        wv, lead = self.wave, U.AURA_CHASSIS["warn_lead"]
+        if not aura_chassis.has(self.res, "warn_parts") or wv.phase not in ("prep", "break") or not 0 < wv.timer <= lead:
+            return
+        nxt = wv.wave + 1
+        if nxt in self.aura_warned or (nxt > wv.total_waves and not wv.endless):
+            return
+        self.aura_warned.add(nxt)
+        big = wv.generator is not None and wv.generator.entry(nxt)[0] == "big"
+        self.ally.say(f"Oleada {nxt} en {math.ceil(wv.timer)} s" + (": es una oleada GRANDE, refuerza la defensa." if big else "."),
+                      4)
+
     def tell_aura_memories(self):
         """AURA cuenta los recuerdos que le devuelven las piezas del chasis recién instaladas."""
         for line in self.res.take_aura_memories():
@@ -998,16 +1007,30 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         fallback = U.CAMPAIGN_REWARD_FALLBACK["cores"]
         if res.reward_tracker.is_unlocked(rid) or (spec["type"] == "aura_part" and res.chassis_found >= C.CHASSIS_TOTAL_PARTS):
             res.add_cores(fallback)
-            text = f"{spec['name']}: ya lo tenías (+{fallback} núcleos)"
+            text = (f"Pieza de AURA de reserva: el chasis ya está completo (+{fallback} núcleos)" if spec["type"] == "aura_part"
+                    else f"{spec['name']}: ya lo tenías (+{fallback} núcleos)")
             self.ally.say("OBTENIDO: " + text, 6, sender="SISTEMA")
             return text
+        shown = self.reward_display(spec, res)                 # antes de aplicarlo: la pieza que toca es la siguiente
         res.reward_tracker.add_reward(rid)
         res.campaign_rewards.append(rid)
         self._apply_reward_upgrade(rid)
-        self._show_reward_popup(spec)
-        text = f"{spec['name']}: {spec['description']}"
+        self._show_reward_popup(shown)
+        text = f"{shown['name']}: {shown['description']}"
         self.ally.say("OBTENIDO: " + text, 6, sender="SISTEMA")
+        if spec["type"] == "player_upgrade":                   # en los mapas no hay Operador: que no parezca que no hace nada
+            self.ally.say("Mejora del Operador: se nota en las incursiones, cuando lo pilotas.", 6, sender="SISTEMA")
         return text
+
+    @staticmethod
+    def reward_display(spec, res):
+        """Nombre y texto que se muestran del premio. Las piezas del chasis son genéricas: el premio de AURA de un mapa es
+        la SIGUIENTE pieza (la 3.ª en el mapa 1 si trajiste las 2 del Acto 1), con su número y su habilidad."""
+        if spec["type"] != "aura_part":
+            return spec
+        n = min(res.chassis_found + 1, C.CHASSIS_TOTAL_PARTS)
+        name, effect = U.AURA_PART_INFO[n - 1]
+        return dict(spec, name=f"Pieza de AURA {n}/{C.CHASSIS_TOTAL_PARTS}: {name}", description=effect, index=n)
 
     def _apply_reward_upgrade(self, reward_id):
         """Aplica el efecto del reward ya registrado: pieza del chasis, mejora del Operador (en caliente) o del dron."""
@@ -1019,7 +1042,13 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         elif spec["type"] == "player_upgrade" and hasattr(self.player, "refresh_rewards"):
             self.player.refresh_rewards(res)                 # (en modo Comandante se aplica al volver a pilotar)
         elif spec["type"] == "drone_upgrade":
-            res.drone_upgrades.add(spec["operator_tree_node"])        # aparece como instalada en el Terminal
+            name = spec["operator_tree_node"]
+            if name in res.drone_upgrades:                # ya la compraste: el premio la mejora y te devuelve la aleación
+                refund = U.DRONE_UPGRADES[name]["alloy"]
+                res.add_alloy(refund)
+                self.ally.say(f"Ya tenías esa mejora de dron: el premio la supera y recuperas {refund} de aleación.", 6,
+                              sender="SISTEMA")
+            res.drone_upgrades.add(name)                  # aparece como instalada en el Terminal
             for factory in self.factories:
                 factory.rewards = res.reward_tracker
 
@@ -1282,6 +1311,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
             self.res.campaign_time += dt
 
         self.wave.update(dt)
+        self._aura_wave_warning()
         for name, n in self.wave.pop_events():
             if name == "wave_start":
                 if n == 1:

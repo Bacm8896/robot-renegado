@@ -14,6 +14,9 @@ from src.entities.drones import DRONE_CLASSES, FactoryDrone
 from src.ui import structure_art as art
 
 
+AURA_BOOST = {"speed": 0.0}      # pieza 5/6 del chasis de AURA: +% de velocidad de los drones de Fábrica (aura_chassis)
+
+
 def drone_stats(drone_type, upgrades=(), rewards=None):
     """Copia de UNITS.DRONE_TYPES[tipo] con su mejora permanente sumada si está en `upgrades`. Si el tracker de rewards
     tiene la mejora de recompensa de ese dron, se aplica el mayor de los dos bonus (comprado o de recompensa)."""
@@ -25,6 +28,8 @@ def drone_stats(drone_type, upgrades=(), rewards=None):
             bonus[key] = max(bonus.get(key, 0), value)
     for key, value in bonus.items():
         stats[key] = stats.get(key, 0) + value
+    if AURA_BOOST["speed"] and "speed" in stats:
+        stats["speed"] = round(stats["speed"] * (1 + AURA_BOOST["speed"]))
     stats["mk"] = 2 if bonus else 1                  # Mk.II con la mejora (nombre del tooltip del dron)
     return stats
 

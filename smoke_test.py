@@ -1322,13 +1322,16 @@ for key in (pygame.K_TAB, pygame.K_v, pygame.K_b, pygame.K_h, pygame.K_m, pygame
     step(game, 2)
     assert game.machine.current_state is GameState.ACT_2_PLAY, key      # ninguna tecla cede el control a VULCANO
 a2.paused = False                                    # ESPACIO alterna la pausa táctica
-# los Arietes de la Fundición llevan componentes del chasis
+# los Arietes de la Fundición ya no llevan piezas del chasis (llegan con las bases): sueltan chatarra y núcleos
 ariete = Enemy("ariete", (900, 600), a2.CC_POS, a2.world.enemies)
 ariete.on_death = a2._on_enemy_death                 # como hace el gestor de oleadas al crearlos
 a2.world.enemies.add(ariete)
-before = len(a2.world.parts)
+before, scraps_b = len(a2.world.parts), len(a2.world.scraps)
 ariete.take_damage(99999)
-assert len(a2.world.parts) == before + 1
+assert len(a2.world.parts) == before and len(a2.world.scraps) > scraps_b
+from src.entities.chassis import ChassisPart as _CP  # una pieza en el suelo (p. ej. de otra fuente) la recoge la base sola
+_cp = _CP(Vector2(900, 600), 0)
+a2.world.parts.add(_cp)
 f0 = game.resources.chassis_found
 step(game, int(60 * C.AUTO_COLLECT_DELAY) + 10)                      # modo Comandante: la base recoge la pieza sola
 assert game.resources.chassis_found == f0 + 1 and not a2.world.parts
@@ -2031,6 +2034,7 @@ for b_ in list(f7.buildings):
 f7.update(0.1)
 assert dr7._order_foe(tw7, 400) is not None                                                              # sin escudo, el núcleo ya es blanco
 # --- con el escudo activo, un asalto de 8 drones ya no malgasta el fuego en el núcleo
+random.seed(1)                                   # mapa del asedio fijo: el resultado no depende del azar de las pruebas previas
 game.new_campaign()
 r7 = game.resources
 r7.metal = 5000
@@ -3244,7 +3248,49 @@ assert len(a21.world.parts) == parts0 and len(a21.world.scraps) > scraps0 and le
 r21.chassis_found = C.CHASSIS_TOTAL_PARTS - 1
 a21._on_enemy_death(Enemy("ariete", (900, 600), a21.CC_POS, a21.world.enemies))
 a21._on_enemy_death(Enemy("ariete", (900, 600), a21.CC_POS, a21.world.enemies))
-assert len(a21.world.parts) == parts0 + 1                                                 # solo la que faltaba
+assert len(a21.world.parts) == parts0                    # tampoco a 5/6: las piezas llegan con los premios de las bases
+# --- 6b) piezas de AURA al ritmo de la campaña: el premio es la SIGUIENTE pieza, y cada una instalada da una habilidad
+from src.mechanics import aura_chassis as _ac
+from src.entities.building import Building as _Bld
+from src.entities.vulcano import Vulcano as _Vul
+from src.entities import factory as _fac
+r21.chassis_found = 2                                                     # las 2 del Acto 1
+_shown = a21.reward_display(U.REWARD_DEFINITIONS["AURA_PART_1"], r21)      # premio de AURA del mapa 1
+assert _shown["name"].startswith("Pieza de AURA 3/6") and _shown["description"] == U.AURA_PART_INFO[2][1], _shown
+assert a21.reward_display(U.REWARD_DEFINITIONS["PLAYER_UPGRADE_1"], r21) is U.REWARD_DEFINITIONS["PLAYER_UPGRADE_1"]
+_spd0 = _fac.drone_stats("attack")["speed"]
+r21.chassis_installed = 0
+_ac.apply(r21)
+assert (_Bld.aura_boost, _Vul.cost_mult, _fac.AURA_BOOST["speed"]) == (0.0, 1.0, 0.0)
+r21.chassis_installed = 5
+_ac.apply(r21)
+assert _Bld.aura_boost == 0.10 and _Vul.cost_mult == 0.70 and _fac.drone_stats("attack")["speed"] == round(_spd0 * 1.15)
+_tw = next((b_ for b_ in a21.world.structures if getattr(b_, "damage", 0)), None)
+if _tw is not None:
+    assert abs(_tw.hit_damage - _tw.damage * (1 + _Bld.damage_boost + 0.10)) < 1e-9
+# 1/6: aviso de la próxima oleada, una sola vez
+a21.aura_warned = set()
+a21.wave.phase, a21.wave.timer = "break", U.AURA_CHASSIS["warn_lead"] - 2
+_nxt = a21.wave.wave + 1
+a21._aura_wave_warning()
+a21._aura_wave_warning()
+assert a21.aura_warned == {_nxt}
+r21.chassis_installed = 0
+a21.aura_warned = set()
+a21._aura_wave_warning()
+assert not a21.aura_warned                                                # sin la pieza 1, no hay aviso
+_ac.apply(r21)
+assert _Bld.aura_boost == 0.0 and _fac.drone_stats("attack")["speed"] == _spd0
+# premio de dron que ya habías comprado: se devuelve la aleación
+r21.drone_upgrades.add("Damage_Attack")
+_al0 = r21.alloy
+r21.reward_tracker.add_reward("DRONE_UPGRADE_ATTACK")
+a21._apply_reward_upgrade("DRONE_UPGRADE_ATTACK")
+assert r21.alloy == _al0 + U.DRONE_UPGRADES["Damage_Attack"]["alloy"]
+# chasis completo: la pieza de reserva del mapa 5 se convierte en núcleos, con su propio texto
+r21.chassis_found = C.CHASSIS_TOTAL_PARTS
+_c0 = r21.cores
+assert "reserva" in a21._apply_reward({"type": "AURA_PART", "id": "AURA_PART_6"}) and r21.cores == _c0 + U.CAMPAIGN_REWARD_FALLBACK["cores"]
 # --- 7) AURA 6/6: unidad de combate que dispara (Acto 2) y escolta al Operador (incursión)
 wa21 = WorldRefs()
 wa21.core = a21.core
@@ -7003,7 +7049,7 @@ assert U.campaign_wave_roster(12, "elite", big=True).count("tank") == 2
 _m4 = U.campaign_wave_entry(CM["map_4_convergence"], 6)
 assert _m4[0] == "big" and _m4[1] == 10 and "tank" in _m4[2] and _m4[2].count("ariete") >= 1
 _all_rw = [r["id"] for k in CM for r in CM[k]["rewards"]]
-assert sorted(_all_rw) == sorted(set(U.REWARD_DEFINITIONS) - {"DRONE_UPGRADE_RECON"}) and len(_all_rw) == len(set(_all_rw))   # 15 de 16, una vez cada uno
+assert sorted(_all_rw) == sorted(set(U.REWARD_DEFINITIONS) - {"AURA_PART_5"}) and len(_all_rw) == len(set(_all_rw))   # 15 de 16: 4 piezas + 1 de reserva
 assert [CM[k].get("label") for k in CM] == [None, None, None, "EXTREMO", "EXTREMO"]
 from src.entities.enemy_base import EnemyBase as _EB
 assert _EB((0, 0), "medium").garrison_key == "medium" and _EB((0, 0), "medium", garrison_key="medium_guard").garrison_key == "medium_guard"
@@ -7526,7 +7572,7 @@ r_ = game.resources
 assert r_.reward_tracker.get_progress()["total_rewards"] == 0 and a2.reward_popup is None
 ch0 = r_.chassis_found
 raze(a2.enemy_bases[0])
-assert a2.reward_popup is not None and a2.reward_popup["reward"]["name"] == "Componente AURA #1"
+assert a2.reward_popup is not None and a2.reward_popup["reward"]["name"].startswith(f"Pieza de AURA {ch0 + 1}/6")   # la siguiente pieza
 assert r_.reward_tracker.is_unlocked("AURA_PART_1") and r_.chassis_found == ch0 + 1
 t_pop = a2.reward_popup["timer"]
 assert t_pop == 3.0
@@ -7633,7 +7679,7 @@ assert tree_["SUPERVIVENCIA"]["Celda_Vital_I"]["children"] == ["Celda_Vital_II"]
 from src.ui.hud import reachable_rewards as _reach
 assert {v_["reward"] for v_ in tree_["RECOMPENSAS"].values() if v_["reward"] in _reach()} == {
     "PLAYER_UPGRADE_1", "PLAYER_UPGRADE_2", "PLAYER_UPGRADE_3", "PLAYER_UPGRADE_4", "PLAYER_UPGRADE_5", "PLAYER_UPGRADE_6",
-    "DRONE_UPGRADE_ATTACK", "DRONE_UPGRADE_BOMBER", "DRONE_UPGRADE_TROOPER"}           # la vista [T]: las 9 de los mapas 1-5
+    "DRONE_UPGRADE_ATTACK", "DRONE_UPGRADE_BOMBER", "DRONE_UPGRADE_TROOPER", "DRONE_UPGRADE_RECON"}   # la vista [T]: las 10 de los mapas 1-5
 assert U.REWARD_DEFINITIONS["DRONE_UPGRADE_ATTACK"]["name"] == "Cañón Pesado de Asalto"
 assert um.unlock_node("Gatillo_Automatico") and um.upgrade_tree["OFENSIVA"]["Gatillo_Automatico"]["unlocked"]
 assert um.res.owns("gatillo_automatico")                                             # el gestor escribe en el estado real

@@ -132,7 +132,7 @@ GAME_BIBLE = {
                               "growth": (2, 4), "wave_mix": "elite", "garrison": "elite_guard"},
         "map_5_nexus": {"difficulty": "hard", "map_size": (3000, 2250), "player_base": (525, 1125), "bases": 5,
                         "small": [4, 4, 5, 5, 6, 7, 7, 8], "big": [12, 16, 20, 24], "total": 1800,
-                        "rewards": ["AURA_PART_5", "AURA_PART_6", "PLAYER_UPGRADE_5", "PLAYER_UPGRADE_6",
+                        "rewards": ["DRONE_UPGRADE_RECON", "AURA_PART_6", "PLAYER_UPGRADE_5", "PLAYER_UPGRADE_6",
                                     "DRONE_UPGRADE_TROOPER"], "growth": (2, 4), "wave_mix": "elite", "garrison": "elite_guard",
                         "assault_interval": 40.0, "base_respite": 30.0, "assault_kill_scrap": 10},
     },
@@ -162,7 +162,9 @@ GAME_BIBLE = {
     "campaign_spawn_interval": 0.3,             # segundos entre apariciones
     "enemy_ai_escalation": {"every": 3, "step": 5.0, "floor": 20.0},
     # Prioridad 2
-    "aura_chassis": {"scan_parts": 3, "drone_parts": 6},
+    # una habilidad por pieza instalada (las piezas: 2 en el Acto 1 y 1 por mapa del 1 al 4)
+    "aura_chassis": {"warn_parts": 1, "warn_lead": 10.0, "aim_parts": 2, "turret_damage": 0.10, "scan_parts": 3,
+                     "repair_parts": 4, "repair_cost_mult": 0.70, "signal_parts": 5, "drone_speed": 0.15, "drone_parts": 6},
     "aura_drone": {"hp": 150, "pulse_interval": 5.0, "pulse_radius": 100, "stun_slow": 0.40, "stun_time": 1.5,
                    "pulse_energy": 2, "damage": 14, "range": 200, "shot_interval": 0.6, "escort_radius": 70},
     "chassis_surplus": {"scrap": 30, "cores": 1},   # con 6/6 piezas, la que sobra (derivado)
@@ -535,6 +537,9 @@ def verify():
          U.DRONE_TYPES["recon"]["scan_range"])
     for key, want in B["aura_chassis"].items():
         _cmp(problems, f"UNITS.AURA_CHASSIS.{key}", U.AURA_CHASSIS[key], want)
+    _cmp(problems, "UNITS.AURA_PART_INFO: una habilidad por pieza", len(U.AURA_PART_INFO), C.CHASSIS_TOTAL_PARTS)
+    _cmp(problems, "Piezas de AURA en los premios: una en cada mapa del 1 al 4 y una de reserva en el 5",
+         [sum(r["id"].startswith("AURA_PART") for r in cfg["rewards"]) for cfg in U.CAMPAIGN_MAPS.values()], [1, 1, 1, 1, 1])
     for key, want in B["aura_drone"].items():
         _cmp(problems, f"UNITS.DRONES[aura].{key}", U.DRONES["aura"][key], want)
     _cmp(problems, "AuraDrone.hp", AuraDrone((0, 0)).max_hp, B["aura_drone"]["hp"])

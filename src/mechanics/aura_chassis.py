@@ -1,0 +1,28 @@
+"""Habilidades del chasis de AURA (UNITS.AURA_CHASSIS): cada pieza INSTALADA en la Base Central suma una.
+
+Las tres pasivas que tocan otras clases se guardan como valores de clase/módulo y se recalculan desde los recursos cada
+vez que entra una escena (o se instala una pieza), así nunca viajan entre campañas:
+  2/6 torretas +10% de daño (Building.aura_boost) · 4/6 VULCANO repara más barato (Vulcano.cost_mult) ·
+  5/6 drones de la Fábrica más rápidos (factory.AURA_BOOST["speed"]).
+El aviso de oleada (1/6) lo da Act2State, el escaneo (3/6) el radar y el dron AURA (6/6) las escenas de combate."""
+from src.config import UNITS as U
+
+
+def parts(res):
+    return getattr(res, "chassis_installed", 0) if res is not None else 0
+
+
+def has(res, key):
+    """¿Está activa la habilidad cuyo umbral es AURA_CHASSIS[key]? (p. ej. has(res, "aim_parts"))."""
+    return parts(res) >= U.AURA_CHASSIS[key]
+
+
+def apply(res):
+    """Ajusta las pasivas del chasis a las piezas instaladas de `res` (0 piezas = todo a su valor base)."""
+    from src.entities.building import Building
+    from src.entities.vulcano import Vulcano
+    from src.entities import factory
+    A = U.AURA_CHASSIS
+    Building.aura_boost = A["turret_damage"] if has(res, "aim_parts") else 0.0
+    Vulcano.cost_mult = A["repair_cost_mult"] if has(res, "repair_parts") else 1.0
+    factory.AURA_BOOST["speed"] = A["drone_speed"] if has(res, "signal_parts") else 0.0
