@@ -4579,7 +4579,7 @@ assert "build" in game.hints.shown
 
 # =============================================================================
 print("== Árbol de mejoras del Operador (Terminal Táctico): dos ramas lineales, solo Núcleos de Plasma ==")
-from main import tree_layout
+from src.scenes.interlude import tree_layout
 # economía separada: el árbol se paga SOLO con núcleos de plasma (la chatarra nunca se toca)
 rm = ResourceManager()
 rm.metal, rm.cores = 5000, 40
@@ -4641,7 +4641,7 @@ game.machine.transition(GameState.ACT_2_BASE)
 term = screens[GameState.ACT_2_BASE]
 layout = tree_layout()
 assert set(layout) == set(U.OPERATOR_TREE) and len({(r_.x, r_.y) for r_ in layout.values()}) == len(U.OPERATOR_TREE)
-from main import TREE_BOTTOM
+from src.scenes.interlude import TREE_BOTTOM
 assert all(r_.right <= C.WINDOW_WIDTH and r_.bottom <= TREE_BOTTOM for r_ in layout.values())   # sobre los drones de la Fábrica
 assert all(d_.top > TREE_BOTTOM + 20 for d_ in term.drone_rects.values())
 assert not any(a_.colliderect(b_) for i_, a_ in enumerate(layout.values()) for b_ in list(layout.values())[i_ + 1:])
