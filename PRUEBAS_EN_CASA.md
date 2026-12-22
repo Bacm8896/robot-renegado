@@ -3,7 +3,7 @@
 ## Preparar
 1. `git pull origin main` y `pip install -r requirements.txt`.
 2. `python main.py` (o `Jugar.bat`).
-3. Antes de tocar nada: `python src/verify_balance.py` (debe decir OK) y `python smoke_test.py` (debe terminar en `OK`).
+3. Antes de tocar nada: `python src/verify_balance.py` (debe decir OK) y `pytest` (todas en verde; `python smoke_test.py` hace lo mismo y termina en `OK`).
 
 > El juego ya no es «poner torretas»: es **diseñar una estrategia energética bajo presión**. Cada estructura gasta o aporta energía y la red se ve en pantalla.
 
