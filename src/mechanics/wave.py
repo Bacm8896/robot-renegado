@@ -216,6 +216,9 @@ class WaveManager:
         self.wave_time = 0.0          # segundos transcurridos de la oleada en curso (cuenta atrás del HUD)
         self.pending_delayed = []     # refuerzos retrasados de la oleada en curso: [(segundos, tipo)]
         self.events = []
+        cfg = generator.cfg if generator is not None else {}
+        self.raid_interval = cfg.get("assault_interval", C.ASSAULT_RAID_INTERVAL)   # mapas: pueden espaciar el asalto
+        self.respite_pending = 0.0    # respiro ganado durante una oleada: alarga el siguiente descanso
 
     @property
     def build_discount(self):
@@ -233,6 +236,20 @@ class WaveManager:
     def pop_events(self):
         ev, self.events = self.events, []
         return ev
+
+    def grant_respite(self, seconds):
+        """Respiro (p. ej. al destruir una base): al menos `seconds` s sin oleada nueva ni incursión. Si hay una oleada en
+        curso, no la corta: alarga el descanso que viene después. Devuelve True si se concedió."""
+        if seconds <= 0:
+            return False
+        if self.phase in ("prep", "break"):
+            self.timer = max(self.timer, seconds)
+        elif self.phase == "assault":
+            self.raid_timer = max(self.raid_timer, seconds)
+        else:
+            self.respite_pending = max(self.respite_pending, seconds)
+        self.events.append(("respite", int(seconds)))
+        return True
 
     def skip_prep(self):
         if self.phase == "prep" or (self.phase == "break" and self.plan is not None):   # en los mapas también se salta el respiro
@@ -324,11 +341,13 @@ class WaveManager:
                 if self.wave >= self.total_waves and not self.endless:
                     # Las oleadas solo ganan tiempo: ahora hay que asaltar la Fundición
                     self.phase = "assault"
-                    self.raid_timer = 5.0
+                    self.raid_timer = max(5.0, self.respite_pending)
+                    self.respite_pending = 0.0
                     self.events.append(("assault_start", 0))
                 else:
                     self.phase = "break"
-                    self.timer = self.break_time
+                    self.timer = max(self.break_time, self.respite_pending)
+                    self.respite_pending = 0.0
         elif self.phase == "assault":
             self._step_spawns(dt)
             self.raid_timer -= dt
@@ -338,4 +357,4 @@ class WaveManager:
                     self._new_wave(self.total_waves, roster=last_small)
                 else:
                     self._new_wave(self.total_waves, C.ASSAULT_RAID_SIZE)
-                self.raid_timer = C.ASSAULT_RAID_INTERVAL
+                self.raid_timer = self.raid_interval

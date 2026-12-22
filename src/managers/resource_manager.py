@@ -428,6 +428,7 @@ class ResourceManager:
 
     def reset(self):
         self.aura_memories = set()             # recuerdos de AURA ya contados (uno por pieza del chasis)
+        self.forja_known = False               # FORJA ya habló (Acto 2): desde entonces AURA la llama por su nombre
         self.campaign_run = CampaignRun()      # mapa en curso, mapas ganados, base/drones entre mapas y AURA (ver CampaignRun)
         self.metal = C.STARTING_METAL_ACT1     # Chatarra (⚙)
         self.cores = U.RESOURCES["cores"]["initial"]       # Núcleos de Plasma (🔷)
@@ -564,7 +565,7 @@ class ResourceManager:
                 "history": list(self.history), "equipped": self.equipped,
                 "aura_linked": self.aura_linked, "vulcano_online": self.vulcano_online,
                 "command_module": self.command_module, "bunker_built": self.bunker_built,
-                "factory_blueprints": self.campaign_run.factory_blueprints}
+                "factory_blueprints": self.campaign_run.factory_blueprints, "forja_known": self.forja_known}
         snap.update({f: copy.deepcopy(getattr(self, f)) for f in self._BASE_FIELDS})
         return snap
 
@@ -596,6 +597,7 @@ class ResourceManager:
         self.vulcano_online = snap["vulcano_online"]
         self.command_module = snap.get("command_module", False)           # checkpoints antiguos: sin módulo
         self.bunker_built = snap.get("bunker_built", False)
+        self.forja_known = snap.get("forja_known", False)                  # checkpoints antiguos: aún sin nombre
         # planos de la Op 4: estrictamente persistentes (un checkpoint o un guardado más antiguo nunca los quita)
         self.factory_blueprints = self.campaign_run.factory_blueprints or bool(snap.get("factory_blueprints", False))
         for f in self._BASE_FIELDS:
@@ -744,7 +746,8 @@ class ResourceManager:
         for n in range(1, min(self.chassis_found, total) + 1):
             if n not in told:
                 told.add(n)
-                lines.append(f"Recuerdo recuperado {n}/{total}: {U.AURA_MEMORIES[n - 1]}")
+                text = (U.AURA_MEMORIES if self.forja_known else U.AURA_MEMORIES_UNNAMED)[n - 1]
+                lines.append(f"Recuerdo recuperado {n}/{total}: {text}")
         return lines
 
     def add_metal(self, amount):

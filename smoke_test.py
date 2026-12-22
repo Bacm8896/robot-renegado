@@ -6894,18 +6894,39 @@ assert [CM[k]["enemy_bases"] for k in CM] == [1, 2, 3]
 assert all(len(CM[k]["enemy_spawn_positions"]) == CM[k]["enemy_bases"] == len(CM[k]["rewards"]) or k == "map_3_siege" for k in CM)
 assert [CM[k]["total_duration"] for k in CM] == [600, 900, 1200] and all(CM[k]["break_time"] == 20 for k in CM)
 assert CM["map_3_siege"]["foundry"] and not CM["map_1_infiltration"].get("foundry")
+from src.entities.enemy_base import EnemyBase as _EB
+assert _EB((0, 0), "medium").garrison_key == "medium" and _EB((0, 0), "medium", garrison_key="medium_guard").garrison_key == "medium_guard"
+assert sum(1 for k_, _, r_g in U.ENEMY_BASES["garrison"]["medium_guard"] if r_g == "sentinel" and k_ == "torreta_pesada") == 2
+assert set(U.ENEMY_BASES["garrison_hp"]) <= set(U.ENEMY_BASES["garrison"])
 for k in CM:                                                       # cada mapa tiene plan de oleadas y todo dentro del mapa
     sc_ = Scenario(k)
     assert len(sc_.plan) == U.campaign_assault_after(CM[k]) and sc_.total_duration
     assert all(0 < p_.x < sc_.w and 0 < p_.y < sc_.h for p_, _ in sc_.base_slots) and 0 < sc_.cc_pos.x < sc_.w
 assert Scenario(None).classic and Scenario("nope").classic and Scenario(None).size == (C.ACT2_W, C.ACT2_H)
-assert [sum(1 for lab, _, _ in Scenario("map_1_infiltration").plan if lab == "big")] == [1]      # 1ª vuelta: 5 pequeñas + 1 grande
+assert [sum(1 for lab, _, _ in Scenario("map_1_infiltration").plan if lab == "big")] == [2]      # 1ª vuelta: 7 pequeñas + 2 grandes
 assert len(Scenario("map_1_infiltration").plan[0][2]) == 1                       # mapa 1, oleada 1: 1 enemigo
 assert len(U.campaign_wave_entry(CM["map_3_siege"], 24)[2]) == 20                 # la 4ª grande: 20
 assert len(U.campaign_wave_entry(CM["map_3_siege"], 30)[2]) == 24                 # agotada la lista, +4 por vuelta
 assert len(U.campaign_wave_entry(CM["map_3_siege"], 300)[2]) == U.CAMPAIGN_WAVE_CAP  # nunca pasa del tope
 m1_ = [len(U.campaign_wave_entry(CM["map_1_infiltration"], n_)[2]) for n_ in range(1, 19)]
-assert m1_ == [1, 1, 2, 1, 2, 3, 3, 2, 2, 2, 3, 5, 3, 4, 4, 3, 3, 8], m1_          # mapa 1: las oleadas crecen por vuelta
+assert m1_ == [1, 1, 2, 3, 2, 3, 3, 5, 3, 3, 3, 8, 5, 4, 5, 10, 6, 5], m1_        # mapa 1: grande cada 3; crecen por vuelta
+assert U.campaign_wave_entry(CM["map_1_infiltration"], 4)[0] == "big"             # la 1ª grande del mapa 1: oleada 4 (~1:30)
+# Ajuste de dificultad: asalto del mapa 3 cada 40 s y respiro de 30 s al caer una base (WaveManager.grant_respite)
+from src.mechanics.wave import WaveGenerator as _WG
+_wm = WaveManager(None, 1, (0, 0), None, generator=_WG(CM["map_3_siege"]), plan=U.campaign_wave_plan(CM["map_3_siege"]))
+assert _wm.raid_interval == 40.0 and WaveManager(None, 1, (0, 0), None).raid_interval == C.ASSAULT_RAID_INTERVAL
+_wm.phase, _wm.raid_timer = "assault", 3.0
+assert _wm.grant_respite(30) and _wm.raid_timer == 30 and ("respite", 30) in _wm.pop_events()
+_wm.raid_timer = 50.0
+_wm.grant_respite(30)
+assert _wm.raid_timer == 50.0                                                     # nunca acorta lo que ya faltaba
+_wm.phase, _wm.timer = "break", 4.0
+_wm.grant_respite(30)
+assert _wm.timer == 30
+_wm.phase = "wave"
+_wm.grant_respite(30)
+assert _wm.respite_pending == 30 and _wm.phase == "wave"                          # la oleada en curso sigue
+assert not _wm.grant_respite(0)
 
 
 def campaign_menu(game, unlock=0, **res_changes):
@@ -6978,7 +6999,7 @@ a2 = campaign_act2(game, 0)
 assert a2.scenario.key == "map_1_infiltration" and (a2.map_w, a2.map_h) == (2000, 1500) and a2.CC_POS == Vector2(1000, 1125)
 assert a2.foundry_core is None and len(a2.enemy_bases) == 1 and a2.enemy_bases[0].difficulty == "easy"
 assert a2.enemy_bases[0].pos == Vector2(1000, 188) and a2.enemy_bases[0].base_id == "base_1a" and a2.enemy_bases[0].index == 0
-assert a2.wave.total_waves == 8 and a2.wave.endless and a2.wave.break_time == 20 and a2.wave.plan is a2.scenario.plan
+assert a2.wave.total_waves == 9 and a2.wave.endless and a2.wave.break_time == 20 and a2.wave.plan is a2.scenario.plan
 assert a2.game_map.rect.size == (2000, 1500) and a2.world.player is None
 assert a2.core.pos == Vector2(1000, 1125) and 590 < a2.campaign_time_left() <= 600
 assert len(a2.deposit_list) == 4 and a2.deposit_list[3].pos == a2.CC_POS + Vector2(460, -430)      # 3 de la base + 1 exterior
@@ -7024,6 +7045,9 @@ assert a2.scenario.key == "map_2_push" and len(a2.enemy_bases) == 2 and a2.found
 assert [b_.difficulty for b_ in a2.enemy_bases] == ["medium"] * 2 and [b_.pos for b_ in a2.enemy_bases] == [Vector2(500, 188), Vector2(1500, 188)]
 assert len({b_.base_id for b_ in a2.enemy_bases}) == 2 and a2.wave.total_waves == 9 and a2.wave.endless
 assert len(a2.scenario.base_zones(a2.enemy_bases)) == 2
+assert all(b_.garrison_key == "medium_guard" and len(b_.sentinels) == 2 for b_ in a2.enemy_bases)   # guarnición reforzada
+assert all(b_.generator.max_hp == 450 and all(t_.max_hp == 450 for t_ in b_.sentinels) for b_ in a2.enemy_bases)
+assert a2.wave.raid_interval == C.ASSAULT_RAID_INTERVAL                            # sin Fundición: sin asalto propio
 n_nodes, m_, c_ = len(r_.op_nodes), r_.metal, r_.cores
 ch0 = r_.chassis_found
 raze(a2.enemy_bases[0])
@@ -7084,6 +7108,13 @@ told_, ch_ = set(r_.aura_memories), r_.chassis_found
 r_.aura_memories, r_.chassis_found = set(), 2
 mem_ = r_.take_aura_memories()
 assert len(mem_) == 2 and mem_[0].startswith("Recuerdo recuperado 1/6:") and "Almacén 4" not in mem_[0]
+assert r_.forja_known and "FORJA" in mem_[0]                                     # FORJA ya habló en este mapa: con nombre
+r_.aura_memories, r_.forja_known = set(), False
+mem_ = r_.take_aura_memories()
+assert len(mem_) == 2 and not any("FORJA" in m for m in mem_)                    # antes de oírla (Acto 1): sin su nombre
+assert len(U.AURA_MEMORIES_UNNAMED) == len(U.AURA_MEMORIES)
+assert not any("FORJA" in m for m in U.AURA_MEMORIES_UNNAMED)
+r_.forja_known = True
 r_.aura_memories, r_.chassis_found = told_, ch_
 m_ = r_.metal - 100                                                               # descontar los premios ya cobrados
 step(game, 2)
@@ -7109,6 +7140,16 @@ r_ = game.resources
 assert a2.scenario.key == "map_3_siege" and (a2.map_w, a2.map_h) == (2500, 2000) and a2.CC_POS == Vector2(525, 1250) and len(a2.deposit_list) == 5
 assert len(a2.enemy_bases) == 3 and a2.foundry_core is not None and a2.FOUNDRY_POS == Vector2(2125, 1250)
 assert [b_.difficulty for b_ in a2.enemy_bases] == ["hard"] * 3 and a2.wave.total_waves == 9 and not a2.wave.endless
+assert a2.wave.raid_interval == 40.0 and all(b_.garrison_key == "hard" for b_ in a2.enemy_bases)
+from types import SimpleNamespace
+_ph, _m0 = a2.wave.phase, r_.metal                                               # +10 chatarra por baja solo en el asalto
+a2.wave.phase = "assault"
+a2._on_enemy_death(SimpleNamespace(enemy_type="scout", pos=Vector2(900, 900)))
+assert r_.metal == _m0 + 10 + C.KILL_METAL
+a2.wave.phase = "prep"
+a2._on_enemy_death(SimpleNamespace(enemy_type="scout", pos=Vector2(900, 900)))
+assert r_.metal == _m0 + 10 + 2 * C.KILL_METAL
+a2.wave.phase = _ph
 for b_ in a2.enemy_bases[:2]:
     raze(b_)
 assert r_.campaign_rewards == ["AURA_PART_3", "PLAYER_UPGRADE_2"]
@@ -7209,10 +7250,10 @@ for cfg_, sizes_small, sizes_big in ((cfg1, cfg1["wave_small_sizes"], cfg1["wave
         gen.spawn_queue.clear(); gen.wave_active = False; gen.wave_complete = True
     assert gen.current_wave_index == 40
 gen = WaveGenerator(cfg1)
-for _ in range(5):
+for _ in range(cfg1["wave_big_interval"]):
     gen.start_wave(); gen.spawn_queue.clear(); gen.wave_complete = True; gen.wave_active = False
 gen.start_wave()
-assert gen.is_big_wave and len(gen.spawn_queue) == 3                                # la 6.ª es la primera grande (3)
+assert gen.is_big_wave and len(gen.spawn_queue) == 3 and gen.current_wave_index == 4   # mapa 1: la 4.ª es la primera grande (3)
 # la composición escala con la dificultad
 easy_m = {k_ for _, _, r_ in WaveGenerator(cfg1).plan for k_ in r_}
 hard_m = {k_ for _, _, r_ in WaveGenerator(cfg3).plan for k_ in r_} | set(U.campaign_wave_entry(cfg3, 24)[2])

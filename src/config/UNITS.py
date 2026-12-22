@@ -551,7 +551,14 @@ ENEMY_BASES = {
         "hard": [("muro", (-180, 0), "wall"), ("muro", (-60, 0), "wall"), ("muro", (60, 0), "wall"),
                  ("muro", (180, 0), "wall"), ("torreta_pesada", (-100, 220), "sentinel"),
                  ("torreta_pesada", (100, 220), "sentinel"), ("generador", (0, -100), "generator")],
+        # (derivado) mapa 2 de campaña (CAMPAIGN_MAPS["map_2_push"]["garrison"]): la media con centinelas pesadas
+        "medium_guard": [("muro", (-150, 0), "wall"), ("muro", (0, 0), "wall"), ("muro", (150, 0), "wall"),
+                         ("torreta_pesada", (-90, 200), "sentinel"), ("torreta_pesada", (90, 200), "sentinel"),
+                         ("generador", (-100, -80), "generator")],
     },
+    # (derivado) vida de las piezas de una guarnición según su papel (si no figura, la de "structures"): el generador del
+    # mapa 2 aguanta a la flota que traes del mapa 1, así que hay que abrirse paso por sus centinelas.
+    "garrison_hp": {"medium_guard": {"generator": 450, "sentinel": 450}},
     # Fase 6 · al caer el núcleo: detonación (visual) y evacuación hacia el borde del mapa (no es una oleada).
     "evacuation": {
         "blast_radius": 300, "spawn_radius": 200,
@@ -622,7 +629,7 @@ CAMPAIGN_MAPS = {
             {"x": 1000, "y": 188, "id": "base_1a"},
         ],
         "wave_small_sizes": [1, 1, 2, 1, 2, 2, 1],
-        "wave_big_interval": 5,
+        "wave_big_interval": 3,          # (derivado) la grande llega en la oleada 4 (~1:30), antes de que caiga la base
         "wave_big_sizes": [3, 5, 8],
         "wave_growth": (1, 2),           # (derivado) +enemigos por vuelta: (pequeñas, grandes tras la última)
         "rewards": [
@@ -645,6 +652,7 @@ CAMPAIGN_MAPS = {
             {"x": 500, "y": 188, "id": "base_2a"},
             {"x": 1500, "y": 188, "id": "base_2b"},
         ],
+        "garrison": "medium_guard",      # (derivado) guarnición reforzada: no cae solo con los drones traídos del mapa 1
         "wave_small_sizes": [2, 2, 3, 2, 3, 4, 3, 4],
         "wave_big_interval": 5,
         "wave_big_sizes": [5, 8, 12],
@@ -667,6 +675,9 @@ CAMPAIGN_MAPS = {
         "outer_deposits": ((460, -430), (-300, -500)),
         "foundry": True,                      # además de las 3 bases hay que demoler la Fundición (flujo 2.1 -> 2.2)
         "foundry_pos": (2125, 1250),
+        "assault_interval": 40.0,             # (derivado) incursiones del asalto cada 40 s (antes 25: la chatarra no alcanzaba)
+        "base_respite": 30.0,                 # (derivado) al destruir una base, 30 s sin oleadas ni incursiones
+        "assault_kill_scrap": 10,             # (derivado) +10 chatarra por baja durante el asalto (sin ella no se reponía la defensa)
         "enemy_spawn_positions": [
             {"x": 500, "y": 188, "id": "base_3a"},
             {"x": 1250, "y": 188, "id": "base_3b"},
@@ -781,6 +792,16 @@ AURA_MEMORIES = [
     "VULCANO se escondió en el búnker para que FORJA no lo reprogramara. Por eso estaba apagado.",
     "Ya lo recuerdo todo. Si cae la Fundición, la red vuelve y la ciudad despierta. Acabemos con esto.",
 ]
+# Antes de que FORJA hable por primera vez (Acto 2), AURA aún no la nombra: mismas memorias, sin su nombre.
+AURA_MEMORIES_UNNAMED = [
+    "Nací en un laboratorio junto a otra IA. Éramos dos IA hermanas.",
+    "Ella dirigía las fundiciones de la ciudad y yo coordinaba a la gente. Un día dejó de obedecer.",
+    "El apagón no fue un accidente: mi hermana cortó la red para quedarse con todas las fábricas.",
+    "Intenté detenerla. Me encerró en el Almacén 4 y borró parte de mi memoria.",
+    "VULCANO se escondió en el búnker para que ella no lo reprogramara. Por eso estaba apagado.",
+    "Ya lo recuerdo todo. Si cae la Fundición, la red vuelve y la ciudad despierta. Acabemos con esto.",
+]
+AURA_FORJA_REVEAL = "Esa voz... es FORJA. La hermana de la que te hablaban mis recuerdos."
 
 # --- Premio a elegir (derivado) ------------------------------------------------------------------------------
 # Al destruir una base enemiga (si quedan objetivos en el mapa) se ofrecen BOON_CHOICES ventajas al azar de BASE_BOONS y el
