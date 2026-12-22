@@ -524,6 +524,9 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
     # --- callbacks de muerte / fuga ---
     def _on_enemy_death(self, enemy):
         self.res.add_metal(C.KILL_METAL)
+        cfg = self.scenario.cfg
+        if cfg and self.wave.phase == "assault":           # mapas con asalto: cada baja de la Fundición paga más
+            self.res.add_metal(cfg.get("assault_kill_scrap", 0))
         if enemy.enemy_type == "tank" and self._tank_alloy_due():
             self._tank_alloy_given = True
             self.res.add_alloy(U.ALLOY_BONUS["tank_drop"])
@@ -710,7 +713,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         else:                                             # mapa de campaña: posiciones, dificultad e ids de CAMPAIGN_MAPS
             self.enemy_bases = []
             for pos, base_id in sc.base_slots:
-                b = EnemyBase(pos, sc.difficulty, w)
+                b = EnemyBase(pos, sc.difficulty, w, garrison_key=sc.cfg.get("garrison"))
                 b.base_id = base_id
                 self.enemy_bases.append(b)
         for i, b in enumerate(self.enemy_bases):
@@ -799,6 +802,8 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         if idx is not None and idx < len(rewards):
             self._apply_reward(rewards[idx])
         if left or (self.foundry_core is not None and self.foundry_core.alive()):
+            if self.wave.grant_respite(self.scenario.cfg.get("base_respite", 0) if self.scenario.cfg else 0):
+                self.ally.say(f"Base caída: {self.scenario.cfg['base_respite']:.0f} s de respiro. Repara y refuerza.", 5)
             self.forja("base_lost")
             self.offer_boons()                            # quedan objetivos: premio a elegir para el resto del mapa
 
@@ -814,6 +819,10 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         else:
             line = random.choice(line)
         self.dialogue.say("FORJA", line, 5)
+        if not self.res.forja_known:                      # primera vez que habla: AURA le pone nombre a sus recuerdos
+            self.res.forja_known = True
+            if self.res.aura_memories:
+                self.ally.say(U.AURA_FORJA_REVEAL, 7, sender="AURA")
         return line
 
     def tell_aura_memories(self):
@@ -968,9 +977,8 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
             if ctx:
                 pygame.draw.line(screen, C.DARK_GRAY, (r.x + 12, r.bottom - 40), (r.right - 12, r.bottom - 40))
                 hud.text(screen, ctx, (r.x + 14, r.bottom - 30), "s", C.WHITE, shadow=False)
-            if i == 0:
-                hud.text(screen, "por defecto", (r.right - 12 - hud._render("s", "por defecto", C.WHITE).get_width(),
-                                                 r.y + 52), "s", C.DARK_GRAY, shadow=False)
+            if i == 0:                                      # bajo la tarjeta: no se encima con «HASTA EL FIN DEL MAPA»
+                hud.text(screen, "por defecto", (r.centerx, r.bottom + 14), "s", C.DARK_GRAY, center=True, shadow=False)
         frac = max(0.0, min(1.0, offer["timer"] / U.BOON_AUTO_PICK))
         bar = pygame.Rect(cx - 200, back.bottom - 40, 400, 6)
         pygame.draw.rect(screen, (30, 32, 44), bar)

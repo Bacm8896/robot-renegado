@@ -174,13 +174,14 @@ class EnemyBaseCore(HostileStructure):
 class EnemyBase:
     """Lógica de una mini-base enemiga (no es un sprite: sus piezas sí)."""
 
-    def __init__(self, pos, difficulty="easy", world=None, rng=None, garrison=True):
+    def __init__(self, pos, difficulty="easy", world=None, rng=None, garrison=True, garrison_key=None):
         self.x, self.y = float(pos[0]), float(pos[1])
         half = SPEC["core_size"] / 2
         if world is not None and world.bounds is not None:           # colocación de la base: siempre dentro del mapa
             validate_structure_position(self, world.bounds.w, world.bounds.h, (half, half))
         self.pos = Vector2(self.x, self.y)
         self.difficulty = difficulty
+        self.garrison_key = garrison_key or difficulty    # entrada de ENEMY_BASES["garrison"] (un mapa puede fijar otra)
         self.world = world
         self.rng = rng or random.Random(random.random())    # reproducible si se fija la semilla global
         self.scrap = SPEC["start_scrap"]
@@ -271,8 +272,11 @@ class EnemyBase:
 
     def _create_garrison(self):
         """Muros, centinelas y generador según la dificultad (gratis). Solo la primera vez."""
-        for kind, offset, role in SPEC["garrison"][self.difficulty]:
+        hp_by_role = SPEC.get("garrison_hp", {}).get(self.garrison_key, {})
+        for kind, offset, role in SPEC["garrison"][self.garrison_key]:
             b = self._make_building(kind, self._garrison_spot(offset, (G, G)), role)
+            if role in hp_by_role:
+                b.hp = b.max_hp = hp_by_role[role]
             self.buildings.append(b)
             self._add(b)
         self.garrison_created = True

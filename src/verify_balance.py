@@ -117,13 +117,14 @@ GAME_BIBLE = {
     "campaign_maps": {
         "map_1_infiltration": {"difficulty": "easy", "map_size": (2000, 1500), "player_base": (1000, 1125), "bases": 1,
                                "small": [1, 1, 2, 1, 2, 2, 1], "big": [3, 5, 8], "total": 600,
-                               "rewards": ["AURA_PART_1"], "growth": (1, 2)},
+                               "rewards": ["AURA_PART_1"], "growth": (1, 2), "big_interval": 3},
         "map_2_push": {"difficulty": "medium", "map_size": (2250, 1750), "player_base": (1125, 1375), "bases": 2,
                        "small": [2, 2, 3, 2, 3, 4, 3, 4], "big": [5, 8, 12], "total": 900,
-                       "rewards": ["AURA_PART_2", "PLAYER_UPGRADE_1"], "growth": (1, 3)},
+                       "rewards": ["AURA_PART_2", "PLAYER_UPGRADE_1"], "growth": (1, 3), "garrison": "medium_guard"},
         "map_3_siege": {"difficulty": "hard", "map_size": (2500, 2000), "player_base": (525, 1250), "bases": 3,
                         "small": [3, 3, 4, 4, 5, 6, 6, 7], "big": [8, 12, 15, 20], "total": 1200,
-                        "rewards": ["AURA_PART_3", "PLAYER_UPGRADE_2", "DRONE_UPGRADE_ATTACK"], "growth": (2, 4)},
+                        "rewards": ["AURA_PART_3", "PLAYER_UPGRADE_2", "DRONE_UPGRADE_ATTACK"], "growth": (2, 4),
+                        "assault_interval": 40.0, "base_respite": 30.0, "assault_kill_scrap": 10},
     },
     "campaign_break": 20,                       # respiro entre oleadas (antes 30: el ritmo se caía)
     "campaign_wave_cap": 30,
@@ -559,23 +560,30 @@ def verify():
         for rw in cfg["rewards"]:                                                # cada premio tiene efecto definido
             if rw["id"] not in U.REWARD_DEFINITIONS:
                 problems.append(f"CAMPAIGN_MAPS[{key}]: premio {rw['id']} sin definición en REWARD_DEFINITIONS")
-        _cmp(problems, f"CAMPAIGN_MAPS[{key}].wave_big_interval", cfg["wave_big_interval"], B["campaign_big_interval"])
+        big_iv = want.get("big_interval", B["campaign_big_interval"])          # el mapa 1 adelanta su grande
+        _cmp(problems, f"CAMPAIGN_MAPS[{key}].wave_big_interval", cfg["wave_big_interval"], big_iv)
+        _cmp(problems, f"CAMPAIGN_MAPS[{key}].garrison", cfg.get("garrison"), want.get("garrison"))
+        if cfg.get("garrison") is not None and cfg["garrison"] not in U.ENEMY_BASES["garrison"]:
+            problems.append(f"CAMPAIGN_MAPS[{key}]: guarnición {cfg['garrison']} sin definir en ENEMY_BASES")
+        _cmp(problems, f"CAMPAIGN_MAPS[{key}].assault_interval", cfg.get("assault_interval"), want.get("assault_interval"))
+        _cmp(problems, f"CAMPAIGN_MAPS[{key}].base_respite", cfg.get("base_respite"), want.get("base_respite"))
+        _cmp(problems, f"CAMPAIGN_MAPS[{key}].assault_kill_scrap", cfg.get("assault_kill_scrap"), want.get("assault_kill_scrap"))
         # Stronghold Loop: tras cada N pequeñas una grande; tamaños en bucle que crecen por vuelta (wave_growth)
         _cmp(problems, f"CAMPAIGN_MAPS[{key}].wave_growth", tuple(cfg.get("wave_growth", (0, 0))), want["growth"])
         g_s, g_b = want["growth"]
         n_small, n_big = len(want["small"]), len(want["big"])
-        cycle = B["campaign_big_interval"] + 1
+        cycle = big_iv + 1
         for n in range(1, 4 * cycle * max(n_small, n_big)):
             kind, size, roster = U.campaign_wave_entry(cfg, n)
             c_, pos_ = divmod(n - 1, cycle)
             exp_kind = "big" if pos_ == cycle - 1 else "small"
             exp_size = (want["big"][min(c_, n_big - 1)] + max(0, c_ - (n_big - 1)) * g_b if exp_kind == "big"
-                        else want["small"][(c_ * B["campaign_big_interval"] + pos_) % n_small] + c_ * g_s)
+                        else want["small"][(c_ * big_iv + pos_) % n_small] + c_ * g_s)
             exp_size = min(exp_size, B["campaign_wave_cap"])
             if (kind, size) != (exp_kind, exp_size) or len(roster) != size or any(k not in U.ENEMIES for k in roster):
                 problems.append(f"campaign_wave_entry[{key}][{n}]: {kind}/{size} en vez de {exp_kind}/{exp_size}")
                 break
-        _cmp(problems, f"campaign_wave_plan[{key}] (primera vuelta)", len(U.campaign_wave_plan(cfg)), n_small + n_small // 5)
+        _cmp(problems, f"campaign_wave_plan[{key}] (primera vuelta)", len(U.campaign_wave_plan(cfg)), n_small + n_small // big_iv)
         _cmp(problems, "UNITS.CAMPAIGN_WAVE_CAP", U.CAMPAIGN_WAVE_CAP, B["campaign_wave_cap"])
         _cmp(problems, f"CAMPAIGN_MAPS[{key}].spawn_interval", cfg.get("spawn_interval", U.CAMPAIGN_SPAWN_INTERVAL),
              B["campaign_spawn_interval"])
