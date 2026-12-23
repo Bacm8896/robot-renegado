@@ -31,7 +31,7 @@ class WaveDisplay:
 
 def reachable_rewards():
     """Ids de las recompensas que hoy se pueden ganar (están en algún mapa de campaña)."""
-    return {r["id"] for cfg in U.CAMPAIGN_MAPS.values() for r in cfg.get("rewards", ())}
+    return {rid for cfg in U.CAMPAIGN_MAPS.values() for rid in U.map_reward_ids(cfg)}
 
 
 class OperatorTreeUI:
