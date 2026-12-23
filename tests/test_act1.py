@@ -33,7 +33,12 @@ def test_005_sub_acto_1_1_la_frecuencia_fantasma(act1_game):
     assert game.machine.current_state is GameState.SUB_ACT_1_1 and game.machine.sub_act is SubAct.S1_1
     s = screens[GameState.SUB_ACT_1_1]
     assert s.dialogue.blocking_active                                    # el inicio del sub-acto es historia: pausa
+    opening = [ln for ln in s.dialogue.lines if ln.blocking]
+    assert opening[0].sender == "AURA" and s.blackout == 1.0             # abre la llamada de AURA, en pantalla negra
+    assert any("Fundición" in ln.text for ln in opening)                 # ...cuenta que la desarman y adónde van sus piezas
     dismiss(game)
+    step(game, 120)
+    assert s.blackout == 0.0                                             # al terminar la llamada aparece la calle
     w = s.world
     res = game.resources
     # Fase A: refugio cerrado, traje apagado
@@ -62,8 +67,9 @@ def test_005_sub_acto_1_1_la_frecuencia_fantasma(act1_game):
     # Fase B: callejón, AURA por radio y tubería rota que exige Dash
     teleport(s, s.hatch.pos + Vector2(140, 0))
     step(game, 30)
-    assert any(ln.sender == "AURA" for ln in s.dialogue.lines) and s.dialogue.blocking_active    # rescate de AURA
-    dismiss(game)
+    assert s.told_aura and any(ln.sender == "AURA" for ln in s.dialogue.lines)
+    assert not s.dialogue.blocking_active                                # la radio ya no pausa: se juega mientras habla
+    assert s.convoy is None                                              # el convoy aún no aparece
     teleport(s, s.barrier.pos + Vector2(-70, 0))
     held[pygame.K_d] = True
     step(game, 40)
@@ -72,6 +78,18 @@ def test_005_sub_acto_1_1_la_frecuencia_fantasma(act1_game):
     step(game, 14)
     held.clear()
     assert s.player.pos.x > s.barrier.rect.right                         # el Dash la franquea
+    # Fase B2: un convoy cruza la plaza con una pieza de AURA y escapa tras la compuerta de carga (no se puede atrapar)
+    step(game, 2)
+    cv = s.convoy
+    assert cv is not None and cv not in w.targets and cv not in w.solids and cv not in w.enemies
+    found0 = res.chassis_found
+    for _ in range(60 * 15):
+        step(game, 1)
+        if s.convoy_gone:
+            break
+    assert s.convoy_gone and not cv.alive() and res.chassis_found == found0 and len(w.parts) == 0
+    assert any("recuerdo" in ln.text for ln in s.dialogue.lines if ln.sender == "AURA")
+    assert s.cargo_gate in w.solids and not s.cargo_gate.enabled         # la compuerta queda sellada
     # Fase C: 1 scout de espaldas, luego 2 más por los disparos (1 vs 3)
     teleport(s, Vector2(25 * 40 + 20, 25 * 40))
     s.player.hp = s.player.max_hp

@@ -94,7 +94,7 @@ class BunkerMixin:
         self.bunker_site = None
         self.bunker = self._place_bunker(pos)
         self._make_console(self.bunker)
-        self.notify("Búnker de Mando ensamblado. Desde la Base Central, su consola inicia el asedio a la Fortaleza enemiga.", 6)
+        self.notify("Búnker de Mando ensamblado. Desde la Base Central, su consola inicia el asedio a la Fortaleza de FORJA.", 6)
         return True
 
     def _console_used(self, scene, console):

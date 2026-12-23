@@ -1248,7 +1248,7 @@ def test_079_lore_oficial_a_u_r_a_y_v_u_l_c_a_n_o_en_la_terminal_la_base(game):
     assert hud_l.fonts["s"].size(U.lore_title("AURA"))[0] + 62 < 1280 - 20                      # subtítulo de la Terminal
     assert hud_l.fonts["s"].size(U.lore_title("VULCANO"))[0] < 1280 - 40                        # bajo el título de la Base Central
     panel_w = 1180 - 310 - 28                                                                   # ancho útil del recuadro de diálogo
-    for sender_l, line_l in (("AURA", f"{U.lore_intro('AURA')}... piloto... si me oyes... estoy atrapada en el Almacén 4..."),
+    for sender_l, line_l in (("AURA", f"{U.lore_intro('AURA')}... ¿me recibe alguien? Piloto... si me oyes..."),
                              ("VULCANO", f"{U.lore_intro('VULCANO')}: sistemas de mantenimiento reactivados tras décadas de silencio.")):
         rows_l = DialogueBox._wrap(line_l, hud_l.fonts["m"], panel_w)
         assert len(rows_l) <= 5 and all(hud_l.fonts["m"].size(r_)[0] <= panel_w for r_ in rows_l), (sender_l, rows_l)
@@ -1274,15 +1274,9 @@ def test_079_lore_oficial_a_u_r_a_y_v_u_l_c_a_n_o_en_la_terminal_la_base(game):
     # Acto 1: la primera intervención de AURA (1.1) y de VULCANO (1.4) lleva la sigla con su desglose
     game.machine.transition(GameState.MENU)
     game.new_campaign()
-    game.resources.equipped = True
     game.machine.transition(GameState.SUB_ACT_1_1)
     s11 = screens[GameState.SUB_ACT_1_1]
-    dismiss(game)
-    s11.told_aura = False
-    teleport(s11, s11.hatch.pos + Vector2(120, 0))
-    s11.hatch.is_open = True
-    step(game, 2)
-    first_aura = next(ln_ for ln_ in s11.dialogue.lines if ln_.sender == "AURA")
+    first_aura = next(ln_ for ln_ in s11.dialogue.lines if ln_.sender == "AURA")     # la llamada que abre el juego
     assert first_aura.text.startswith("A.U.R.A. (Arquitectura Unificada de Reconocimiento y Análisis)")
     game.machine.transition(GameState.MENU)
     game.new_campaign()

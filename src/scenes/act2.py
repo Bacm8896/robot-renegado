@@ -28,7 +28,7 @@ from src.entities.vulcano import Vulcano
 from src.managers.resource_manager import CampaignRun
 from src.managers.state_machine import GameState, State, SubAct
 from src.map.game_map import Camera, GameMap
-from src.mechanics import aura_chassis, combat
+from src.mechanics import aura_chassis, combat, first_tips
 from src.mechanics.base_layout import capture_base, layout_entries, restore_base
 from src.mechanics.commander import Absent, NoOperator
 from src.mechanics.construction import ConstructionMixin
@@ -199,6 +199,9 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         else:
             for sender, text in intro:                     # historia clave: pausa el juego hasta avanzarla
                 self.dialogue.say(sender, text, blocking=True)
+        self.pending_tips = []                             # avisos de primera vez: se dicen al terminar la historia
+        if self.stages and not retried and not self.assault:
+            self.pending_tips += first_tips.take(self.res, "stages")
         if self.res.threat_bonus_pct:
             self.ally.say(f"Alerta {self.res.threat_level}: espera +{self.res.threat_bonus_pct}% de enemigos.", 8)
         if not self.assault:                              # tutorial intradiegético de la fase de preparación
@@ -650,6 +653,8 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         """Ofrece BOON_CHOICES ventajas al azar (o `ids`). La partida se congela hasta elegir (1-3 o clic)."""
         ids = list(ids) if ids is not None else random.sample(list(U.BASE_BOONS), U.BOON_CHOICES)
         self.boon_offer = {"ids": ids, "timer": U.BOON_AUTO_PICK}
+        for sender, text in first_tips.take(self.res, "boon"):  # primera vez: cómo se elige y cuánto dura
+            self.dialogue.say(sender, text, 12)
         self.boon_rects = []
         audio.play("build_mode")
 
@@ -1102,6 +1107,9 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
             return
         if self.dialogue.blocking_active:                  # historia en pantalla: enemigos, proyectiles y timers congelados
             return
+        for sender, text in self.__dict__.get("pending_tips") or ():
+            self.dialogue.say(sender, text, 12)               # se desvanecen solos (12 s)
+        self.pending_tips = []
         self.forja_cd = max(0.0, self.forja_cd - dt)
         if (self.core.alive() and self.core.hp < self.core.max_hp * 0.5
                 and "core_low" not in self.forja_said):
@@ -1217,6 +1225,8 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
             self.victory = True                             # victoria: todas las bases enemigas (y la Fundición, si hay)
             self.ally.say("¡Bases enemigas arrasadas!" if self.foundry_core is None
                           else "¡Núcleo de la Fundición demolido y bases enemigas arrasadas!", 6)
+            for sender, text in (self.scenario.cfg or {}).get("victory_lines", ()):   # la historia sigue en el mapa siguiente
+                self.dialogue.say(sender, text, 8)
             self.end_timer = 3.0
         elif (self.foundry_core is not None and not self.foundry_core.alive() and not self.foundry_note
               and not self.victory):

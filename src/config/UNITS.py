@@ -275,6 +275,9 @@ VULCANO = {
     "priority": (("core",), ("pylon", "tower", "balista"), ("wall", "compuerta")),
 }
 
+# --- Sub-acto 1.1: convoy que se lleva una pieza de AURA (escena, no se puede atrapar) ----------------------------
+ACT1_CONVOY = {"speed": 190.0}          # (derivado) px/s: cruza la plaza en ~6 s, a la vista desde la brecha del Dash
+
 # --- Sub-acto 1.4 (Prioridad 2): proteger a VULCANO mientras suelda la compuerta del búnker --------------------
 VULCANO_DEFENSE = {
     "duration": 25.0, "vulcano_hp": 200, "cinematic": 2.0,
@@ -434,7 +437,7 @@ BUNKER = {
     "cost": 400, "cores": 2, "hp": 800, "cells": 3,
     "offsets": ((-300, 140), (300, 140), (-300, -140), (300, -140)),   # desde el Centro de Control: el primero que quepa
     "site_label": "Montar el Búnker de Mando - Requiere: 400 de chatarra, 2 núcleos y Módulo de Mando",
-    "console_label": "Iniciar Asedio Táctico a la Fortaleza Enemiga",               # la consola de la Base Central (Comandante)
+    "console_label": "Iniciar Asedio Táctico a la Fortaleza de FORJA",               # la consola de la Base Central (Comandante)
     "console_label_remote": "Consola de Mando Táctico (se maneja desde la Base Central)",   # donde no se puede iniciar el asedio
 }
 STRUCTURES = {
@@ -770,8 +773,8 @@ CAMPAIGN_MAPS = {
         "total_duration": 900,
     },
     "map_3_siege": {
-        "name": "Asedio Final",
-        "description": "Asedio triple: 3 bases enemigas y la Fundición Renegada",
+        "name": "La Forja Exterior",
+        "description": "Asedio triple: 3 bases enemigas y una Fundición avanzada",
         "difficulty": "hard",
         "map_id": 3,
         "map_size": (2500, 2000),
@@ -804,6 +807,9 @@ CAMPAIGN_MAPS = {
             {"name": "La Fundición", "foundry": True, "time": 270, "reward": "AURA_PART_3",
              "intro": "La Fundición ha perdido su escudo. Destruye sus torretas y demuele el núcleo."},
         ],
+        # (derivado) al ganar: esta Fundición era una avanzada; FORJA se repliega a El Nexo (mapa 5)
+        "victory_lines": [("FORJA", "¿Creías que solo tenía una Fundición? Mi corazón late en El Nexo. Ven si te atreves."),
+                          ("AURA", "Se repliega a El Nexo. Antes tendremos que romper la pinza que nos espera en Convergencia.")],
         "break_time": 20,
         "total_duration": 1200,
     },
@@ -842,9 +848,11 @@ CAMPAIGN_MAPS = {
              "intro": "Las dos bases del norte abren la pinza. Las de los flancos aún no se han movido."},
             {"name": "Flanco oeste", "bases": ["base_4c"], "time": 390,
              "intro": "Se activa la base del oeste: ahora las oleadas llegan también por ese lado."},
-            {"name": "Flanco este", "bases": ["base_4d"], "time": 390, "reward": "AURA_PART_4",
-             "intro": "Última base de la pinza, al este. Ciérrala y el sector es nuestro."},
+            {"name": "Flanco este", "bases": ["base_4d"], "time": 390,
+             "intro": "Última base de la pinza, al este. Ciérrala y el camino a El Nexo quedará abierto."},
         ],
+        # (derivado) Convergencia no guarda pieza: abre el camino a El Nexo, donde está la última
+        "victory_lines": [("AURA", "La pinza está rota. Ya no hay nada entre nosotros y El Nexo: ahí guarda mi última pieza.")],
         "break_time": 20,
         "total_duration": 1500,
     },
@@ -888,9 +896,13 @@ CAMPAIGN_MAPS = {
              "intro": "El Nexo: tres bases al norte protegen la entrada. La Fundición sigue sellada."},
             {"name": "El sur", "bases": ["base_5d", "base_5e"], "time": 480,
              "intro": "Las dos bases del sur se han activado. Son las últimas que alimentan a la Fundición."},
-            {"name": "El corazón de FORJA", "foundry": True, "time": 540, "reward": "AURA_PART_6",
-             "intro": "La Fundición ha perdido su escudo. Ahí está FORJA: acabemos con esto."},
+            {"name": "La Fundición del Nexo", "foundry": True, "time": 540, "reward": "AURA_PART_6",
+             "intro": "La Fundición ha perdido su escudo. Demuélela: dentro está mi última pieza."},
         ],
+        # (derivado) cae la última Fundición; FORJA se encierra en su Fortaleza (Guerra de Asedio)
+        "victory_lines": [("FORJA", "Sin fundiciones sigo teniendo mi Fortaleza. Ahí no entra nadie."),
+                          ("AURA", "Ya lo recuerdo todo. Si cae su Fortaleza, cae ella. VULCANO puede montar el Búnker de Mando "
+                                   "para el asedio.")],
         "break_time": 20,
         "total_duration": 1800,
     },
@@ -1002,20 +1014,51 @@ AURA_MEMORIES = [
     "FORJA y yo nacimos en el mismo laboratorio. Éramos dos IA hermanas.",
     "Ella dirigía las fundiciones de la ciudad y yo coordinaba a la gente. Un día dejó de obedecer.",
     "El apagón no fue un accidente: FORJA cortó la red para quedarse con todas las fábricas.",
-    "Intenté detenerla. Me encerró en el Almacén 4 y borró parte de mi memoria.",
+    "Intenté detenerla. Me desarmó en el Almacén 4 y repartió mi chasis entre sus bases.",
     "VULCANO se escondió en el búnker para que FORJA no lo reprogramara. Por eso estaba apagado.",
-    "Ya lo recuerdo todo. Si cae la Fundición, la red vuelve y la ciudad despierta. Acabemos con esto.",
+    "Ya lo recuerdo todo. FORJA guarda su núcleo en una Fortaleza: si cae, la red vuelve y la ciudad despierta.",
 ]
 # Antes de que FORJA hable por primera vez (Acto 2), AURA aún no la nombra: mismas memorias, sin su nombre.
 AURA_MEMORIES_UNNAMED = [
     "Nací en un laboratorio junto a otra IA. Éramos dos IA hermanas.",
     "Ella dirigía las fundiciones de la ciudad y yo coordinaba a la gente. Un día dejó de obedecer.",
     "El apagón no fue un accidente: mi hermana cortó la red para quedarse con todas las fábricas.",
-    "Intenté detenerla. Me encerró en el Almacén 4 y borró parte de mi memoria.",
+    "Intenté detenerla. Me desarmó en el Almacén 4 y repartió mi chasis entre sus bases.",
     "VULCANO se escondió en el búnker para que ella no lo reprogramara. Por eso estaba apagado.",
-    "Ya lo recuerdo todo. Si cae la Fundición, la red vuelve y la ciudad despierta. Acabemos con esto.",
+    "Ya lo recuerdo todo. Mi hermana guarda su núcleo en una Fortaleza: si cae, la red vuelve y la ciudad despierta.",
 ]
 AURA_FORJA_REVEAL = "Esa voz... es FORJA. La hermana de la que te hablaban mis recuerdos."
+
+# Pantalla de Victoria de Campaña (cae la Fortaleza de FORJA): la caída y cómo queda AURA según su chasis.
+CAMPAIGN_ENDING = {
+    "fall": "La Fortaleza de FORJA ha caído: sus torretas se apagan, la red vuelve y la ciudad despierta.",
+    "aura_free": "Con su chasis completo, AURA camina a tu lado: libre.",
+    "aura_suit": "AURA sigue sin cuerpo, solo en tu traje. Las piezas que faltan aún esperan en los mapas de campaña.",
+}
+
+# --- Avisos de primera vez (derivado) ---------------------------------------------------------------------------
+# Se ven UNA vez por campaña (CampaignRun.tips_seen, guardado en el perfil) y se desvanecen solos. Clave -> [(quién, texto)].
+# En el Acto 1 y en el Terminal AURA aún no nombra a FORJA ("ella", "sus bases").
+FIRST_TIPS = {
+    "base_install": [("VULCANO", "Traes piezas del chasis de AURA sin montar. Pulsa C (o el botón de instalar) y las monto "
+                                 "gratis: cada una le da una habilidad.")],
+    "terminal": [],                       # el Terminal Táctico dibuja su propia tarjeta (mapa de piezas y árbol)
+    "stages": [("AURA", "Este mapa va por etapas: al cumplir una, la siguiente empieza tras 30 s de respiro. Si caemos, "
+                        "se repite solo la etapa."),
+               ("AURA", "Mis piezas llegan al cerrar la última etapa de su mapa. Pulsa T para ver el árbol de mejoras.")],
+    "boon": [("AURA", "Base caída: elige un premio con 1, 2 o 3. Dura hasta el final de este mapa.")],
+}
+# Tarjeta del Terminal Táctico (primera vez; [P] la vuelve a mostrar): dónde está cada pieza de AURA y qué es el árbol.
+TERMINAL_TIP = {
+    "title": "AURA · DÓNDE ESTÁN MIS PIEZAS",
+    "act1": [("Almacén 4 (1.2)", "la del guardián"), ("La plaza (1.5)", "la del soldado portador")],
+    "maps": ["map_1_infiltration", "map_2_push", "map_3_siege", "map_5_nexus"],   # una pieza al cerrar su última etapa
+    "refuge": "Mapa 4 · Convergencia: no guarda pieza, pero abre el camino a El Nexo.",
+    "tree": ["El árbol de la derecha se paga con núcleos de plasma. OFENSIVA y SUPERVIVENCIA mejoran tu traje en las "
+             "incursiones; MANDO mejora la base y los drones en los mapas.",
+             "En los mapas, la tecla T abre el árbol."],
+    "hold": 16.0,                         # s visible antes de desvanecerse (cualquier tecla o clic la cierra antes)
+}
 
 # --- Premio a elegir (derivado) ------------------------------------------------------------------------------
 # Al destruir una base enemiga (si quedan objetivos en el mapa) se ofrecen BOON_CHOICES ventajas al azar de BASE_BOONS y el
@@ -1076,7 +1119,7 @@ REWARD_DEFINITIONS = {
                               "bonus": {"hp": 80}},
 }
 REWARD_REGEN_DELAY = PLAYER["regen_delay"]   # s sin recibir daño antes de regenerar (la misma espera que la de AURA)
-REWARD_MENU_NAMES = {"AURA_PART_6": "Pieza de AURA de reserva"}   # nombre propio en el menú de campaña
+REWARD_MENU_NAMES = {"AURA_PART_6": "Última pieza de AURA"}   # nombre propio en el menú de campaña
 CAMPAIGN_REWARD_FALLBACK = {"cores": 2}      # si el premio ya lo tenías: núcleos de plasma de consolación
 # Fase 6 · anti-farmeo: premio por GANAR un mapa, solo la primera vez (chatarra, núcleos). En un mapa ya ganado tampoco
 # pagan las bases destruidas ni la consolación de premios repetidos. (derivado)

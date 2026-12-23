@@ -48,7 +48,7 @@ def victory_texts(res):
     if res.chassis_installed >= C.CHASSIS_TOTAL_PARTS:
         return ("CHASIS DE AURA COMPLETADO. AURA ESTÁ LIBRE.",
                 f"{fell} y AURA camina de nuevo con el Robot Renegado. Partes de AURA: {parts}", C.GREEN)
-    return ("CHASIS INCOMPLETO. AURA PERMANECE ATRAPADA EN EL BÚNKER.",
+    return ("CHASIS INCOMPLETO. AURA SIGUE SIN CUERPO, SOLO EN TU TRAJE.",
             f"{fell}, pero solo se instalaron {parts} componentes del chasis.", C.ORANGE)
 
 
@@ -98,5 +98,9 @@ class VictoryState(State):
                                         (f"Mejoras Operador: {pr['player_upgrades']}", (100, 200, 255)),
                                         (f"Mejoras Drones: {pr['drone_upgrades']}/4", (100, 255, 150)))):
             hud.text(screen, txt, (x + 14, y + 28 + j * 22), "s", col)
+        cfg = scenario_of(res).cfg or {}
+        for i, (sender, text) in enumerate(cfg.get("victory_lines", ())):      # la historia sigue en el mapa siguiente
+            hud.text(screen, clip(f"{sender}: {text}", 120), (C.WINDOW_WIDTH // 2, 574 + i * 24), "s",
+                     C.MAGENTA if sender == "FORJA" else C.CYAN, center=True)
         hud.text(screen, "[ENTER] " + ("Menú" if classic else "Siguiente mapa") + "    [ESC] Menú principal",
                  (C.WINDOW_WIDTH // 2, 640), "l", C.YELLOW, center=True)

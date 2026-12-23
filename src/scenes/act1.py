@@ -7,6 +7,7 @@ from pygame.math import Vector2
 
 import config as C
 from src.entities.boss import LightRam
+from src.entities.convoy import PartConvoy
 from src.entities.building import Building, create_building
 from src.config import UNITS as U
 from src.entities.interactable import Airlock, AuraModule, Beacon, Hatch, LinkConsole, Locker, SupplyCache, Terminal
@@ -44,13 +45,23 @@ class Sub11State(LevelScene):
         self.barrier = self.add_dynamic(DashBarrier(L.cell_rect(17, 24, 1, 2)), solid=True, blocker=True)
         self.beacon = self.add_dynamic(Beacon(L.marker("beacon")))
         self.scout1 = self.spawn_enemy("scout", L.marker("scout1"), chasing=False, sight=110)   # de espaldas
+        self.cargo_gate = self.add_interactable(Hatch(L.marker("convoy_gate"), (40, 80), "Compuerta de carga"),
+                                                solid=True)
+        self.cargo_gate.enabled = False                            # sellada: por ahí escapa el convoy
         self.reinforced = False
         self.told_aura = False
         self.hinted_barrier = False
         self.completed = False
-        self.tell([("SISTEMA", "Refugio sellado. Tras el apagón, el alijo guarda tu exoesqueleto y el rifle."),
-                   ("SISTEMA", "Equípate (E), abre la escotilla y sal a la calle: una señal extraña te espera fuera.")],
-                  short=("SISTEMA", "Refugio sellado. El alijo (E) guarda tu exoesqueleto y el rifle.", 7))
+        self.convoy = None                                         # transporte con una pieza de AURA (escena guionizada)
+        self.convoy_seen = False
+        self.convoy_gone = False
+        self.blackout = 0.0 if self.retried else 1.0               # 1 = pantalla negra de la llamada de AURA
+        self.tell([("AURA", f"{U.lore_intro('AURA')}... ¿me recibe alguien? Piloto... si me oyes..."),
+                   ("AURA", "Me están desarmando. Se llevan mis piezas a la Fundición para fundirlas."),
+                   ("AURA", "Solo les falta mi núcleo, en el Almacén 4. Tu refugio guarda un traje: póntelo y ven a por mí."),
+                   ("SISTEMA", "Refugio sellado desde el apagón. El alijo (E) guarda tu exoesqueleto y el rifle."),
+                   ("SISTEMA", "Equípate (E), abre la escotilla y sigue la señal de AURA hacia el este.")],
+                  short=("AURA", "Mi núcleo está en el Almacén 4. Equípate en el alijo (E) y sal a buscarlo.", 7))
 
     # --- interacciones ---
     def _equip(self, scene, it):
@@ -71,11 +82,16 @@ class Sub11State(LevelScene):
     # --- bucle ---
     def update_scene(self, dt, keys, mouse_world):
         p = self.player
+        if not self.hints_started:                                 # la llamada terminó: ahora sí, WASD y disparo
+            self.hints_started = True
+            super().start_hints()
+        if self.blackout > 0:                                      # la calle aparece poco a poco
+            self.blackout = max(0.0, self.blackout - dt / self.BLACKOUT_FADE)
         if self.hatch.is_open and not self.told_aura and p.pos.x > self.hatch.pos.x + 90:
             self.told_aura = True
-            self.tell([("AURA", f"{U.lore_intro('AURA')}... piloto... si me oyes... estoy atrapada en el Almacén 4..."),
-                       ("AURA", "Sigue la frecuencia hacia el este. Por favor... date prisa.")],
-                      short=("AURA", "Sigue la frecuencia hacia el este: Almacén 4.", 5))
+            self.say("AURA", "Te oigo más clara fuera. Sigue mi frecuencia hacia el este... date prisa.", 6)
+        if not self.convoy_seen and p.pos.x > self.barrier.pos.x + 60:
+            self._start_convoy()
         if not self.hinted_barrier and p.pos.distance_to(self.barrier.pos) < 220:
             self.hinted_barrier = True
             self.notify("Una brecha abierta corta el callejón: pega un DASH (SHIFT) para saltarla.", 7)
@@ -92,6 +108,34 @@ class Sub11State(LevelScene):
                 ("AURA", "La señal es más fuerte aquí... el Almacén 4 está justo delante."),
                 ("AURA", "Ten cuidado dentro, piloto. Hay patrullas en cada esquina."),
                 ])
+
+    # --- convoy: una pieza de AURA cruza la plaza y escapa (no se puede atrapar) ---
+    BLACKOUT_FADE = 1.5                                          # s que tarda la calle en aparecer tras la llamada
+
+    def start_hints(self):
+        """Los hints de controles esperan a que termine la llamada de AURA (no se dibujan sobre la pantalla negra)."""
+        self.hints_started = self.blackout <= 0
+        if self.hints_started:
+            super().start_hints()
+
+    def _start_convoy(self):
+        self.convoy_seen = True
+        self.convoy = self.add_dynamic(PartConvoy(self.level.markers["convoy"], speed=U.ACT1_CONVOY["speed"],
+                                                  on_escape=self._convoy_escaped))
+        self.say("AURA", "¡Ahí, en la plaza! Ese transporte lleva una de mis piezas...", 6)
+
+    def _convoy_escaped(self):
+        self.convoy_gone = True
+        self.cargo_gate.label = "Sellada"
+        self.say("AURA", "Se la llevan... Eso es parte de mí. Cada pieza que recuperes me devolverá un recuerdo.", 8)
+        self.say("AURA", "Ahora no podemos seguirlos. Ven al Almacén 4: sin mi núcleo no habrá nada que montar.", 8)
+
+    def draw_extra(self, screen):
+        if self.blackout > 0:                                    # pantalla negra de la llamada de AURA (el diálogo, encima)
+            veil = pygame.Surface((C.WINDOW_WIDTH, C.WINDOW_HEIGHT))
+            veil.fill((0, 0, 0))
+            veil.set_alpha(round(255 * self.blackout))
+            screen.blit(veil, (0, 0))
 
     def objective(self):
         if not self.res.equipped:
@@ -130,7 +174,8 @@ class Sub12State(LevelScene):
         self.console.on_interact = self._link
         self.exit_gate = self.add_dynamic(Airlock(L.marker("exit_gate"), (80, 40), "Esclusa"), solid=True, blocker=True)
         self.exit_gate.enabled = False                               # sellada (faro rojo) hasta enlazar con AURA
-        self.tell([("AURA", "Piloto... mi módulo está en la sala de servidores, al fondo. Sigue mi pulso cian."),
+        self.tell([("AURA", "Piloto, ya te siento cerca. De mí solo queda el núcleo, en la sala de servidores del fondo: "
+                            "sigue mi pulso cian."),
                    ("AURA", "Un guardián blindado custodia la sala. Esquiva de lado y dispara a su espalda.")],
                   short=("AURA", "Sala de servidores al fondo: cuidado con el guardián blindado.", 6))
 
@@ -141,6 +186,8 @@ class Sub12State(LevelScene):
         self.drop_core(ram.pos + Vector2(-40, 20), U.PLASMA_POINTS["boss_core_drop"])    # y 1 Núcleo de Plasma seguro
         self.console.enabled = True
         self.notify("Guardián neutralizado. La consola de enlace neuronal está disponible (E).", 6)
+        self.say("AURA", "Ese guardián llevaba una de mis piezas. Recógela: la guardaré en tu traje hasta que tengamos base.",
+                 8)
 
     def _link(self, scene, it):
         it.enabled = False
@@ -288,6 +335,7 @@ class SubViasState(LevelScene):
         if not self.swarm_started and self.player.pos.distance_to(self.level.marker("station")) < 260:
             self.swarm_started = True
             self.say("AURA", "Carroñeros por la rejilla. No disparan: roban. Derríbalos antes de que se lleven la chatarra.", 7)
+            self.say("AURA", "Son los mismos que se llevaron mis piezas. Todo lo que roban acaba en la Fundición.", 7)
         if self.swarm_started and self.scav_left > 0:
             self.scav_timer -= dt
             if self.scav_timer <= 0:
@@ -637,6 +685,9 @@ class Sub13State(ConstructionMixin, LevelScene):
                 spawn = self.level.marker("spawn_w" if side == "w" else "spawn_e")
                 e = self.spawn_enemy(kind, spawn, chasing=True, target=self.core.pos)
                 e.carries_part = self.spawned == self.CARRIER
+                if e.carries_part:
+                    self.say("AURA", "¡Ese soldado lleva una de mis piezas (rombo amarillo)! Que no llegue a la base: "
+                                     "derríbalo y recógela.", 7)
                 self.spawned += 1
             if self.charge <= 0:
                 self.hatch.unlock("Entrar al búnker")
@@ -753,6 +804,7 @@ class Sub14State(LevelScene):
             ("VULCANO", f"{U.lore_intro('VULCANO')}: sistemas de mantenimiento reactivados tras décadas de silencio."),
             ("VULCANO", "Me vinculo al Centro de Control de esta base."),
             ("VULCANO", "Si una estructura cae por debajo del 50% de vida, la repararé con metal de la reserva."),
+            ("VULCANO", "Y en la base puedo reconstruir el chasis de AURA pieza a pieza: tráeme las que recuperes."),
             ("AURA", f"Reserva del búnker: +{C.BUNKER_RESERVE} de metal. Cuantos más muros repare, mejor cobertura: "
                      "a cubierto, tus disparos harán más daño a los rezagados."),
             ("AURA", "Cuando estés listo, INICIA LA REPARACIÓN en la consola junto a la compuerta (E)."),

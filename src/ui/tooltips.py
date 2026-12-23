@@ -105,7 +105,7 @@ def bunker_console_card(active=False, res=None):
     if not active:
         return {"title": "CONSOLA DE MANDO TÁCTICO",
                 "rows": [("text", "Se maneja desde la Base Central (modo Comandante)", C.ORANGE)]}
-    rows = [("text", "[Clic / E] Iniciar Asedio Táctico a la Fortaleza Enemiga", C.GREEN),
+    rows = [("text", "[Clic / E] Iniciar Asedio Táctico a la Fortaleza de FORJA", C.GREEN),
             ("text", "Transfiere tus recursos de campaña y despliega el asedio", C.WHITE)]
     if res is not None:
         rows.append(("text", f"Recursos: {res.metal} de chatarra · {res.cores} núcleos de plasma", C.CYAN))

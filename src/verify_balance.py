@@ -150,7 +150,7 @@ GAME_BIBLE = {
                               "rewards": ["PLAYER_UPGRADE_3", "PLAYER_UPGRADE_4", "DRONE_UPGRADE_BOMBER"],
                               "growth": (2, 4), "wave_mix": "elite", "garrison": "elite_guard",
                               "stages": [(0, ("base_4a", "base_4b"), 720, None), (0, ("base_4c",), 390, None),
-                                         (0, ("base_4d",), 390, "AURA_PART_4")]},
+                                         (0, ("base_4d",), 390, None)]},
         "map_5_nexus": {"difficulty": "hard", "map_size": (3000, 2250), "player_base": (525, 1125), "bases": 5,
                         "small": [4, 4, 5, 5, 6, 7, 7, 8], "big": [12, 16, 20, 24], "total": 1800,
                         "rewards": ["DRONE_UPGRADE_RECON", "PLAYER_UPGRADE_5", "PLAYER_UPGRADE_6",
@@ -593,9 +593,9 @@ def verify():
     for key, want in B["aura_chassis"].items():
         _cmp(problems, f"UNITS.AURA_CHASSIS.{key}", U.AURA_CHASSIS[key], want)
     _cmp(problems, "UNITS.AURA_PART_INFO: una habilidad por pieza", len(U.AURA_PART_INFO), C.CHASSIS_TOTAL_PARTS)
-    _cmp(problems, "Piezas de AURA en los premios: una en cada mapa del 1 al 4 y una de reserva en el 5",
+    _cmp(problems, "Piezas de AURA en los premios: una en los mapas 1, 2, 3 y 5 (Convergencia no guarda pieza)",
          [sum(rid.startswith("AURA_PART") for rid in U.map_reward_ids(cfg)) for cfg in U.CAMPAIGN_MAPS.values()],
-         [1, 1, 1, 1, 1])
+         [1, 1, 1, 0, 1])
     for key, want in B["aura_drone"].items():
         _cmp(problems, f"UNITS.DRONES[aura].{key}", U.DRONES["aura"][key], want)
     _cmp(problems, "AuraDrone.hp", AuraDrone((0, 0)).max_hp, B["aura_drone"]["hp"])
@@ -684,8 +684,8 @@ def verify():
         _cmp(problems, f"CAMPAIGN_MAPS[{key}]: la suma de etapas es total_duration",
              sum(st["time"] for st in U.map_stages(cfg_)), cfg_["total_duration"])
         last_ = U.map_stages(cfg_)[-1]
-        _cmp(problems, f"CAMPAIGN_MAPS[{key}]: la pieza de AURA llega en la última etapa",
-             str(last_.get("reward", "")).startswith("AURA_PART"), True)
+        _cmp(problems, f"CAMPAIGN_MAPS[{key}]: la pieza de AURA llega en la última etapa (Convergencia no guarda pieza)",
+             str(last_.get("reward", "")).startswith("AURA_PART"), key != "map_4_convergence")
         _cmp(problems, f"CAMPAIGN_MAPS[{key}]: la Fundición solo como última etapa y en mapas con Fundición",
              [bool(st.get("foundry")) for st in U.map_stages(cfg_)],
              [False] * (len(U.map_stages(cfg_)) - 1) + [bool(cfg_.get("foundry"))])
@@ -942,7 +942,7 @@ def verify():
          "bunker" in [b for _, b in BUILD_MENU], False)
     _cmp(problems, "Búnker de Mando: la consola está desbloqueada (inicia el asedio) en la Base Central",
          (U.BUNKER["console_label"], "Bloqueada" in U.BUNKER["console_label"], "Bloqueada" in U.BUNKER["console_label_remote"]),
-         ("Iniciar Asedio Táctico a la Fortaleza Enemiga", False, False))
+         ("Iniciar Asedio Táctico a la Fortaleza de FORJA", False, False))
     _cmp(problems, "Búnker de Mando: posiciones de reserva fuera de la zona del Núcleo",
          [o for o in U.BUNKER["offsets"] if (o[0] ** 2 + o[1] ** 2) ** 0.5 < 220], [])
     # 4a-quinquies) VULCANO constructor de la Base Central (Paso C): ensambla a la misma tasa que repara (80 HP/s), a velocidad finita

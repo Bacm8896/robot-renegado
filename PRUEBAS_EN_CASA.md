@@ -17,7 +17,7 @@ con el juego, manda el código. Las notas de entregas anteriores están en [docs
   `[6]` pasa al Acto 2 (exige superar la Op 1). Aquí se compran el árbol de mejoras, las mejoras de los drones y las
   especializaciones de torreta.
 - **Acto 2** (modo Comandante): 5 mapas de campaña con desbloqueo en orden: Infiltración Inicial (fácil, 1 base),
-  Empuje Defensivo (media, 2 bases), Asedio Final (difícil, 3 bases y la Fundición), Convergencia (EXTREMO, 4 bases) y
+  Empuje Defensivo (media, 2 bases), La Forja Exterior (difícil, 3 bases y la Fundición), Convergencia (EXTREMO, 4 bases) y
   El Nexo (EXTREMO, 5 bases y la Fundición). Al final de la lista está el Acto 2 clásico.
 
 ## Construcción (teclas 1-8 en el Acto 2 y la Base Central)

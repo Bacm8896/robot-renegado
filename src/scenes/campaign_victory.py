@@ -2,6 +2,7 @@
 import pygame
 
 import config as C
+from src.config import UNITS as U
 from src.managers.state_machine import GameState, State
 
 
@@ -28,8 +29,10 @@ class CampaignVictoryState(State):
         for y in range(0, C.WINDOW_HEIGHT, 4):
             pygame.draw.line(screen, (8, 18, 14), (0, y), (C.WINDOW_WIDTH, y))
         hud.text(screen, "¡VICTORIA DE CAMPAÑA!", (cx, 96), "xl", C.GREEN, center=True)
-        hud.text(screen, "El núcleo de la Fortaleza enemiga ha caído: sus torretas se apagan y no llegarán más refuerzos.",
-                 (cx, 166), "s", C.WHITE, center=True)
+        hud.text(screen, U.CAMPAIGN_ENDING["fall"], (cx, 158), "s", C.WHITE, center=True)
+        whole = self.game.resources.chassis_installed >= C.CHASSIS_TOTAL_PARTS
+        hud.text(screen, U.CAMPAIGN_ENDING["aura_free" if whole else "aura_suit"], (cx, 180), "s",
+                 C.GREEN if whole else C.ORANGE, center=True)
         panel = pygame.Rect(cx - 380, 210, 760, 60 + 52 * len(self.stats))
         hud.panel(screen, panel, C.GREEN)
         hud.text(screen, "INFORME DEL ASEDIO", (cx, panel.y + 12), "m", C.CYAN, center=True)

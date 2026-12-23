@@ -210,6 +210,11 @@ def build_level_1_1():
     for c, r in [(28, 22), (28, 23), (31, 20), (32, 20), (30, 25), (31, 25), (26, 26)]:
         L.fill(c, r, c, r)                                  # coberturas
     L.mark("scout1", 32, 22)
+    L.carve(35, 21, 43, 22)                                 # callejón de carga por donde escapa el convoy
+    L.mark("convoy_gate", 44, 21, 1, 2)                     # compuerta sellada: el convoy cruza y la bloquea
+    L.mark("convoy", 29, 14)                                # ruta del convoy: baja del callejón norte...
+    L.mark("convoy", 29, 21)                                # ...cruza la plaza...
+    L.mark("convoy", 44, 21)                                # ...y se pierde tras la compuerta del este
     L.mark("reinforce", 29, 12)
     L.mark("reinforce", 30, 12)
     L.carve(29, 8, 30, 18)                                  # callejón norte
