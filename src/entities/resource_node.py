@@ -7,8 +7,8 @@ from pygame.math import Vector2
 import config as C
 from src.entities import GameSprite
 from src.entities.building import Building
-from src.entities.enemy import SCRAP_MULT
 from src.entities.interactable import Interactable
+from src.mechanics import modifiers
 from src.ui import loot_art, structure_art as art
 
 
@@ -89,7 +89,7 @@ class Extractor(Building):
             if self.timer >= C.EXTRACTOR_INTERVAL:
                 self.timer -= C.EXTRACTOR_INTERVAL
                 got = self.deposit.take_metal(C.EXTRACTOR_INCOME)
-                mult = SCRAP_MULT["value"]                  # rama de Mando, Reciclaje de Campo (x1,25)
+                mult = modifiers.of(self.world).scrap_mult  # rama de Mando, Reciclaje de Campo (x1,25)
                 self.pending_income += int(got * mult + 0.5) if mult != 1.0 else got
                 self.pulse = self.PULSE_TIME
 

@@ -31,7 +31,7 @@ class SiteQueueMixin:
         stats = Building.STATS[btype]
         scrap, cores = self._cost(btype), stats["cores"]
         queued_energy = sum(s.energy for s in self.sites)
-        need = Building.energy_need(btype)                          # con la Red Eficiente, las torretas piden menos
+        need = Building.energy_need(btype, self.world.mods)            # con la Red Eficiente, las torretas piden menos
         if need > self.energy_free() - queued_energy:
             self.notify(f"Energía insuficiente: {Building.LABELS[btype]} necesita {need} y quedan "
                         f"{self.energy_free() - queued_energy}. Extiende la red con más pilones.", 3)
@@ -94,7 +94,7 @@ class SiteQueueMixin:
         """La obra llegó al 100%: la estructura real, con toda su vida."""
         pos, deposit = Vector2(site.pos), site.deposit
         self._remove_site(site)
-        b = create_building(site.btype, pos, deposit=deposit)
+        b = create_building(site.btype, pos, self.world.mods, deposit=deposit)
         if hasattr(b, "build_left"):                                # la Fábrica ya la ensambló VULCANO: operativa al instante
             b.build_left = 0.0
         self._register(b)

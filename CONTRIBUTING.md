@@ -28,6 +28,7 @@ Para cambios grandes (mecánicas nuevas, reestructurar código) abre antes un *i
 
 **Reglas del código:**
 - Los stats y el balance viven solo en `src/config/UNITS.py`: no pongas números sueltos en las clases.
+- Los efectos de la partida en curso (premios, piezas de AURA, rama de Mando) viven en `world.mods` (`src/mechanics/modifiers.py`): no los guardes en atributos de clase ni en variables de módulo.
 - El arte se dibuja por código; los PNG en `assets/` son opcionales y deben funcionar si faltan.
 
 ## Licencia

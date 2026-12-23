@@ -9,7 +9,7 @@ from pygame.math import Vector2
 
 import config as C
 from src.config import UNITS as _U8, UNITS as U
-from src.entities import enemy as _enemy_mod, factory as _factory_mod
+from src.entities import enemy as _enemy_mod, factory as _factory_mod, WorldRefs
 from src.entities.ammo import AmmoBox
 from src.entities.building import Building, Building as _Bld, Compuerta
 from src.entities.drones import ReconDrone
@@ -333,48 +333,54 @@ def test_054_rama_de_mando_del_arbol_fabrica_chatarra_energia_y_final_a(game):
     for node_ in ("linea_montaje", "reciclaje_campo", "red_eficiente", "artilleria_pesada"):
         assert rmc.buy_node(node_), node_
     assert rmc.cores == 0 and rmc.node_state("hangar_ampliado") == "excluded"
-    _cmd.apply(rmc, commander=False)                                      # escenas del Operador: todo a su valor base
-    assert _factory_mod.COMMAND == {"time_mult": 1.0, "extra_drones": 0} and _enemy_mod.SCRAP_MULT["value"] == 1.0
-    assert _Bld.energy_mult == 1.0 and _Bld.command_boost == 0.0
-    _cmd.apply(rmc)
-    assert _factory_mod.COMMAND == {"time_mult": 0.75, "extra_drones": 0} and _enemy_mod.SCRAP_MULT["value"] == 1.25
-    assert _Bld.energy_mult == 0.80 and _Bld.command_boost == 0.15
+    _m0 = _cmd.apply(rmc, commander=False)                                # escenas del Operador: todo a su valor base
+    assert (_m0.factory_time_mult, _m0.extra_drones, _m0.scrap_mult) == (1.0, 0, 1.0)
+    assert _m0.turret_energy_mult == 1.0 and _m0.command_turret_damage == 0.0
+    _cmd.apply(rmc, mods=_m0)
+    assert (_m0.factory_time_mult, _m0.extra_drones, _m0.scrap_mult) == (0.75, 0, 1.25)
+    assert _m0.turret_energy_mult == 0.80 and _m0.command_turret_damage == 0.15
     tw_, ba_ = _Bld("tower", (0, 0)), _Bld("balista", (0, 0))
+    tw_.world = ba_.world = _wm = WorldRefs()                             # las torretas leen la Red Eficiente de su mundo
+    _cmd.apply(rmc, mods=_wm.mods)
     assert (tw_.energy_cost, tw_.energy_draw(), ba_.energy_cost, ba_.energy_draw()) == (5, 4, 12, 10)   # el coste base no cambia
     assert _Bld("pylon", (0, 0)).energy_draw() == 1                       # solo las torretas
-    fab_ = _factory_mod.Factory((0, 0))
+    fab_ = _factory_mod.Factory((0, 0), _wm.mods)
     assert fab_.build_total == 15.0 and fab_.build_left == 15.0 and fab_.production_total == 7.5
     _r1, _r2 = _rnd_cmd.Random(5), _rnd_cmd.Random(5)
-    _cmd.apply(rmc, commander=False)
-    base_drops = [_enemy_mod.roll_drop("tank", _r1) for _ in range(40)]
-    _cmd.apply(rmc)
-    more_drops = [_enemy_mod.roll_drop("tank", _r2) for _ in range(40)]
+    _cmd.apply(rmc, commander=False, mods=_wm.mods)
+    base_drops = [_enemy_mod.roll_drop("tank", _r1, _wm.mods.scrap_mult) for _ in range(40)]
+    _cmd.apply(rmc, mods=_wm.mods)
+    more_drops = [_enemy_mod.roll_drop("tank", _r2, _wm.mods.scrap_mult) for _ in range(40)]
     assert [int(v_ * 1.25 + 0.5) for v_ in base_drops] == more_drops and sum(more_drops) > sum(base_drops)
     rmc.op_nodes.discard("artilleria_pesada"); rmc.op_nodes.add("hangar_ampliado")
-    _cmd.apply(rmc)
-    assert _factory_mod.drones_per_factory() == 10 and _Bld.command_boost == 0.0
+    _cmd.apply(rmc, mods=_wm.mods)
+    assert _factory_mod.drones_per_factory(_wm.mods) == 10 and _wm.mods.command_turret_damage == 0.0
     assert _CR_migrate(["linea_montaje", "reciclaje_campo", "red_eficiente", "hangar_ampliado", "artilleria_pesada"]) == (
         {"linea_montaje", "reciclaje_campo", "red_eficiente", "hangar_ampliado"}, 7)
     # en un mapa (modo Comandante) los efectos están puestos; en el Acto 1 vuelven a su valor base
     a2 = new_act2(game, metal=2000, before=lambda r_: r_.op_nodes.update({"linea_montaje", "reciclaje_campo", "red_eficiente",
                                                                            "hangar_ampliado"}))
-    assert _factory_mod.COMMAND["time_mult"] == 0.75 and _Bld.energy_mult == 0.80 and _factory_mod.drones_per_factory() == 10
+    assert a2.world.mods.factory_time_mult == 0.75 and a2.world.mods.turret_energy_mult == 0.80
+    assert _factory_mod.drones_per_factory(a2.world.mods) == 10
     assert build(a2, "pylon", (520, 600)) and build(a2, "tower", (600, 660))
     a2.grid.update()
     step(game, 2)
     tw2_ = next(iter(a2.world.towers))
     assert tw2_.energized and a2.res.energy == 1 + 4                        # pilón 1 + torreta 4 (antes 5)
     # al COLOCAR también cuenta la Red Eficiente: con 4 libres cabe una Ligera (pide 4, no 5); la tarjeta enseña 4
-    assert _Bld.energy_need("tower") == 4 and _Bld.energy_need("balista") == 10 and _Bld.energy_need("pylon") == 1
+    _m2 = a2.world.mods
+    assert _Bld.energy_need("tower", _m2) == 4 and _Bld.energy_need("balista", _m2) == 10 and _Bld.energy_need("pylon", _m2) == 1
+    assert _Bld.energy_need("tower") == 5                                  # sin modificadores: el consumo base
     a2.energy_free = lambda: 4
     assert a2._energy_ok("tower") and not a2._energy_ok("balista")
-    assert _bcard("tower", 0, a2.res, 4)["rows"][0][3] == 4
+    assert _bcard("tower", 0, a2.res, 4, a2.world.mods)["rows"][0][3] == 4
     del a2.energy_free
     game.machine.transition(GameState.MENU)
     game.machine.transition(GameState.SUB_ACT_1_2)
-    assert _factory_mod.COMMAND["time_mult"] == 1.0 and _Bld.energy_mult == 1.0 and _enemy_mod.SCRAP_MULT["value"] == 1.0
-    _cmd.apply(None)                                                       # sin recursos: todo a su valor base
-    assert _factory_mod.drones_per_factory() == U.DRONES_PER_FACTORY
+    _m12 = game.machine.screens[GameState.SUB_ACT_1_2].world.mods
+    assert (_m12.factory_time_mult, _m12.turret_energy_mult, _m12.scrap_mult) == (1.0, 1.0, 1.0)
+    _cmd.apply(None, mods=_wm.mods)                                        # sin recursos: todo a su valor base
+    assert _factory_mod.drones_per_factory(_wm.mods) == U.DRONES_PER_FACTORY
 
 
 def test_056_municion_semiautomatico_cargadores_cajas_advertencias_y(game):

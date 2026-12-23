@@ -8,6 +8,7 @@ from pygame.math import Vector2
 
 import config as C
 from src.config import UNITS as U
+from src.mechanics import modifiers
 from src.mechanics.rewards import RewardTracker
 
 log = logging.getLogger("robot_renegado.campaign")
@@ -346,7 +347,7 @@ class CampaignRun:
                 continue
             owner = facs[len(created) % len(facs)] if facs else None             # reparto equitativo entre fábricas
             home = Vector2(owner.pos) if owner is not None else default_home
-            stats = drone_stats(kind, upgrades, rewards)
+            stats = drone_stats(kind, upgrades, rewards, modifiers.of(world))
             pos = Vector2(entry["x"], entry["y"]) + delta
             if bounds is not None and not bounds.collidepoint(pos):          # fuera del mapa: aparece en la base
                 pos = Vector2(home)

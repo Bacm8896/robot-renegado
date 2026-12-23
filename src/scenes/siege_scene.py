@@ -20,7 +20,6 @@ from src.entities.enemy import Enemy, roll_drop
 from src.entities.enemy_fortress import EnemyFortress
 from src.entities.plasma_node import PlasmaNode
 from src.entities.power import PowerGrid
-from src.entities.projectile import Projectile
 from src.entities.resource_node import ScrapDeposit
 from src.entities.scavenger import ScavengerDrone
 from src.entities.vulcano import Vulcano
@@ -31,6 +30,7 @@ from src.mechanics import aura_chassis, combat
 from src.mechanics.commander import Absent, NoOperator, Voice
 from src.mechanics.construction_sites import SiteQueueMixin
 from src.mechanics.fog import MapFog
+from src.mechanics.modifiers import Modifiers
 from src.mechanics.pathing import FlowField
 from src.mechanics.threat_clock import ROMAN, SpawnQueue, ThreatClock
 from src.mechanics.wave import RenegadeFoundry
@@ -55,7 +55,8 @@ class SiegeState(SiteQueueMixin, Act2State):
         g = self.game
         self.retried = g.begin_sub_act(SubAct.S3_0) or retry
         self.res = res = g.resources
-        aura_chassis.apply(res)                                 # habilidades de las piezas de AURA instaladas
+        mods = Modifiers()
+        aura_chassis.apply(res, mods=mods)                      # habilidades de las piezas de AURA instaladas
         res.siege_active = True
         self.level = L = build_siege_level(random.randrange(10 ** 6))
         self.map_w, self.map_h = L.size
@@ -67,11 +68,9 @@ class SiegeState(SiteQueueMixin, Act2State):
         elif res.metal < C.STARTING_METAL_ACT2:
             res.metal = C.STARTING_METAL_ACT2
         combat.FX.clear()
-        Projectile.world_rect = self.map_rect
-        ScavengerDrone.arena = self.map_rect
         self.camera = Camera(C.WINDOW_WIDTH, C.WINDOW_HEIGHT)
         self.all_sprites = pygame.sprite.Group()
-        self.world = w = WorldRefs(all_sprites=self.all_sprites, bounds=self.map_rect, level=L)     # los drones terrestres rutean con él
+        self.world = w = WorldRefs(all_sprites=self.all_sprites, bounds=self.map_rect, level=L, mods=mods)     # los drones terrestres rutean con él
         self._init_construction()
         self.build_menu = BUILD_MENU
         self.dialogue = DialogueBox()
@@ -275,7 +274,7 @@ class SiegeState(SiteQueueMixin, Act2State):
         """Un carroñero sale de la Fortaleza: chatarra primero, luego un pilón; si escapa, la roba para ella."""
         scraps = list(self.world.scraps)
         hint = min(scraps, key=lambda s: s.pos.distance_squared_to(self.FORTRESS_POS)).pos if scraps else self.core.pos
-        drone = ScavengerDrone(self.FORTRESS_POS + Vector2(-120, random.uniform(-80, 80)), hint)
+        drone = ScavengerDrone(self.FORTRESS_POS + Vector2(-120, random.uniform(-80, 80)), hint, arena=self.map_rect)
         drone.on_death = self._on_scavenger_death
         drone.on_escape = self._on_scavenger_escape
         drone.on_sabotage = self._on_sabotage
@@ -319,7 +318,7 @@ class SiegeState(SiteQueueMixin, Act2State):
         """Cada baja da chatarra directa (UNITS.SIEGE["kill_metal"]): no hace falta recogerla, los drones recuperan coste."""
         self.kills += 1
         self.res.add_metal(U.SIEGE["kill_metal"])
-        value = roll_drop(enemy.enemy_type)
+        value = roll_drop(enemy.enemy_type, scrap_mult=self.world.mods.scrap_mult)
         if value:
             self._drop_scrap(enemy.pos, value)
 
@@ -480,8 +479,8 @@ class SiegeState(SiteQueueMixin, Act2State):
         w.drones.update(dt, w)
         self._check_aura()
         w.bombs.update(dt, w)
-        w.bullets.update(dt)
-        w.enemy_bullets.update(dt)
+        w.bullets.update(dt, w.bounds)                  # las balas se pierden al salir del mapa
+        w.enemy_bullets.update(dt, w.bounds)
         w.shells.update(dt)
         w.scraps.update(dt, None)
         w.ammo_boxes.update(dt, None)

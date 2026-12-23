@@ -15,7 +15,6 @@ class Projectile(GameSprite):
     layer = 3
     SPEED = 500
     LIFETIME = 5
-    world_rect = pygame.Rect(0, 0, C.WINDOW_WIDTH, C.WINDOW_HEIGHT)   # el estado lo ajusta
 
     def __init__(self, start_pos, direction, damage=C.PLAYER_BULLET_DAMAGE, owner="player", lifetime=None,
                  speed=None, pierce=1, radius=4, splash=0, splash_radius=0, armor_pierce=0):
@@ -37,11 +36,14 @@ class Projectile(GameSprite):
         self.rect = pygame.Rect(0, 0, self.radius * 2, self.radius * 2)
         self.rect.center = (round(self.pos.x), round(self.pos.y))
 
-    def update(self, dt):
+    def update(self, dt, bounds=None):
+        """`bounds`: los límites del mapa (world.bounds); la bala se pierde al salir de ellos. Sin mapa, la pantalla."""
         self.pos += self.vel * dt
         self.lifetime -= dt
         self.rect.center = (round(self.pos.x), round(self.pos.y))
-        if self.lifetime <= 0 or not self.world_rect.colliderect(self.rect):
+        if bounds is None:
+            bounds = pygame.Rect(0, 0, C.WINDOW_WIDTH, C.WINDOW_HEIGHT)
+        if self.lifetime <= 0 or not bounds.colliderect(self.rect):
             self.kill()
 
     def draw(self, surface, offset=None):
