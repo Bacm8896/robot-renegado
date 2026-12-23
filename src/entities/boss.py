@@ -15,7 +15,7 @@ import config as C
 from src.core import sfx
 from src.entities import GameSprite
 from src.mechanics import combat
-from src.ui import entity_art
+from src.ui import entity_art, fonts
 
 _EPS = 1e-6
 _font = None
@@ -24,7 +24,7 @@ _font = None
 def _crit_font():
     global _font
     if _font is None:
-        _font = pygame.font.SysFont("consolas", 16, bold=True)
+        _font = fonts.mono(16)
     return _font
 
 

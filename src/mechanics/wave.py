@@ -252,7 +252,12 @@ class WaveManager:
         return True
 
     def skip_prep(self):
-        if self.phase == "prep" or (self.phase == "break" and self.plan is not None):   # en los mapas también se salta el respiro
+        """[N] Adelanta la siguiente oleada. La preparación inicial se salta siempre. El respiro entre oleadas solo en los
+        mapas de campaña (`plan`): allí la presión la marcan el reloj del mapa y las bases enemigas, y el jugador decide su
+        ritmo. En el Acto 2 clásico el respiro (C.BREAK_TIME, 12 s, Balance P1) se respeta a propósito: es la ventana fija
+        para recoger chatarra, reparar y fabricar drones entre oleadas, y saltarlo cambiaría el balance que validan
+        verify_balance y tools/balance_sim.py."""
+        if self.phase == "prep" or (self.phase == "break" and self.plan is not None):
             self.timer = 0.0
 
     @property

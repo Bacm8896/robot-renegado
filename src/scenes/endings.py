@@ -60,8 +60,10 @@ class VictoryState(State):
                     self.game.machine.transition(GameState.MENU)
                 else:                                              # mapas de campaña: elegir el siguiente
                     self.game.machine.transition(GameState.CAMPAIGN_MENU)
-            elif event.key == pygame.K_ESCAPE:
-                self.game.running = False
+            elif event.key == pygame.K_ESCAPE:                   # como en el reintento: al menú, no cierra el juego
+                if not scenario_of(self.game.resources).classic:
+                    self.game.autosave("ACT_2_BASE")                  # el mapa ganado queda guardado: se reanuda en el Terminal
+                self.game.machine.transition(GameState.MENU)
 
     def draw(self, screen):
         hud, res = self.game.hud, self.game.resources
@@ -96,5 +98,5 @@ class VictoryState(State):
                                         (f"Mejoras Operador: {pr['player_upgrades']}", (100, 200, 255)),
                                         (f"Mejoras Drones: {pr['drone_upgrades']}/4", (100, 255, 150)))):
             hud.text(screen, txt, (x + 14, y + 28 + j * 22), "s", col)
-        hud.text(screen, "[ENTER] " + ("Menú" if classic else "Siguiente mapa") + "    [ESC] Salir",
+        hud.text(screen, "[ENTER] " + ("Menú" if classic else "Siguiente mapa") + "    [ESC] Menú principal",
                  (C.WINDOW_WIDTH // 2, 640), "l", C.YELLOW, center=True)

@@ -4,7 +4,7 @@ import pygame
 from pygame.math import Vector2
 
 import config as C
-from src.ui import terrain_art as terrain
+from src.ui import fonts, terrain_art as terrain
 
 
 class Camera:
@@ -148,11 +148,9 @@ class GameMap:
             bg.blit(zone, (fx - 380, fy - 380))
             for r in (190, 270, 350):
                 pygame.draw.circle(bg, (56, 16, 26), (fx, fy), r, 1)
-            font = pygame.font.SysFont("consolas", 22, bold=True)
-            bg.blit(font.render("FUNDICIÓN RENEGADA", True, (150, 40, 55)), (fx - 120, fy + 380 - 30))
+            bg.blit(fonts.mono(22).render("FUNDICIÓN RENEGADA", True, (150, 40, 55)), (fx - 120, fy + 380 - 30))
         pygame.draw.rect(bg, (90, 15, 30), bg.get_rect(), 4)
-        font = pygame.font.SysFont("consolas", 22, bold=True)
-        bg.blit(font.render("BASE · CENTRO DE CONTROL", True, (0, 120, 100)), (cx - 130, cy + 340))
+        bg.blit(fonts.mono(22).render("BASE · CENTRO DE CONTROL", True, (0, 120, 100)), (cx - 130, cy + 340))
 
     def draw_background(self, surface, camera):
         surface.blit(self.background, (0, 0),
