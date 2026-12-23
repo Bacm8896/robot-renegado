@@ -163,12 +163,35 @@ def apply_save(res, data):
     run_data = decode(data.get("campaign_run") or {})
     res_data = decode(data.get("resources") or {})
     migrate_structures(run_data, res_data)
+    # los nodos del árbol se guardan en los dos bloques; los del CampaignRun se migran (y calculan el reembolso del árbol
+    # anterior), así que los de `resources` no deben pisarlos al cargar con los nombres viejos
+    nodes = set(run_data.get("op_nodes") or ()) | set(res_data.pop("op_nodes", None) or ())
+    run_data["op_nodes"] = sorted(nodes)
     run_data.setdefault("player_name", data.get("player_name") or DEFAULT_NAME)
     run_data["named"] = True
     res.campaign_run = CampaignRun.from_dict(run_data)
     res.load_save(res_data)
     resume = data.get("resume") or {}
     return resume.get("state"), decode(resume.get("kwargs") or {})
+
+
+def _saved_at(path):
+    """Fecha de guardado de un perfil existente. Si está dañado (ilegible o sin formato de perfil) se aparta como
+    `.corrupto` para no perderlo y cuenta como el más antiguo: la partida que se migra ocupa su lugar."""
+    try:
+        data = read(path)
+    except (OSError, ValueError) as exc:
+        data, why = None, exc
+    else:
+        why = "no es un perfil"
+    if isinstance(data, dict):
+        return str(data.get("saved_at", ""))
+    log.warning("perfil dañado %s (%s): se conserva como .corrupto", os.path.basename(path), why)
+    try:
+        os.replace(path, path + ".corrupto")
+    except OSError as exc:
+        log.warning("no se pudo apartar el perfil dañado %s: %s", path, exc)
+    return ""
 
 
 def migrate_legacy(folder=None):
@@ -198,7 +221,7 @@ def migrate_legacy(folder=None):
         data.setdefault("resume", {"state": None, "kwargs": {}})             # el juego deduce el punto de reanudación
         target = save_path(DEFAULT_NAME, folder)
         if os.path.abspath(target) != os.path.abspath(path):
-            if os.path.exists(target) and read(target).get("saved_at", "") >= data["saved_at"]:
+            if os.path.exists(target) and _saved_at(target) >= data["saved_at"]:
                 os.replace(path, path + ".migrado")
                 continue
             os.replace(path, path + ".migrado")                   # el original queda como copia de seguridad
