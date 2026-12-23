@@ -287,7 +287,7 @@ class BaseManagementState(SiteQueueMixin, DroneSelectionMixin, ConstructionMixin
         self.notify(f"Componente instalado: chasis de AURA al {r.assembly_pct}% "
                     f"(+{C.CHASSIS_HP_BONUS} de vida del Operador).", 5)
         aura_chassis.apply(r, mods=self.world.mods)        # la habilidad nueva ya cuenta en esta base
-        aura_chassis.refresh_drones(self.world.drones)     # también para los drones que ya están desplegados
+        aura_chassis.refresh_drones(self.world.drones, self.world.mods)   # también para los drones que ya están desplegados
         line = self.AURA_INSTALL_LINES.get(r.chassis_installed)
         if line:
             self.dialogue.say("AURA", f"Chasis {r.chassis_installed}/{C.CHASSIS_TOTAL_PARTS}: {line}", 7)

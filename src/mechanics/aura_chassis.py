@@ -36,11 +36,10 @@ def apply(res, commander=True, mods=None):
     command_tree.apply(res, commander, mods)
 
 
-def refresh_drones(drones):
-    """Ajusta la velocidad de los drones de Fábrica YA desplegados a la pasiva 5/6 actual (al instalar la pieza en la base:
-    los nuevos ya salen con ella desde drone_stats)."""
-    from src.entities import factory
-    mult = 1 + factory.AURA_BOOST["speed"]
+def refresh_drones(drones, mods=None):
+    """Ajusta la velocidad de los drones de Fábrica YA desplegados a la pasiva 5/6 de `mods` (al instalar la pieza en la
+    base: los nuevos ya salen con ella desde drone_stats)."""
+    mult = 1 + (mods.drone_speed if mods is not None else 0.0)
     for d in drones:
         if getattr(d, "drone_type", None) not in U.DRONE_TYPES or "speed" not in d.stats:
             continue

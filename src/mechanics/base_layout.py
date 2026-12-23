@@ -46,7 +46,7 @@ def restore_base(scene, res):
             deposit = scene._deposit_at(pos)
             if deposit is None:
                 continue
-        b = create_building(entry["type"], pos, deposit=deposit)
+        b = create_building(entry["type"], pos, scene.world.mods, deposit=deposit)
         if entry.get("route"):
             b.choose_route(entry["route"])                 # dual-build: la ruta A/B elegida (sin volver a cobrar)
         for level in range(2, entry.get("level", 1) + 1):    # muro Reforzado / Electrificado (sin volver a cobrar)

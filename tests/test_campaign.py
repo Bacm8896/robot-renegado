@@ -1036,21 +1036,23 @@ def test_038_op_4_persistente_drones_vivos_en_la_base_central_ariete(game):
     assert (_Bld.aura_boost, _Vul.cost_mult, _fac.AURA_BOOST["speed"]) == (0.0, 1.0, 0.0)
     r21.chassis_installed = 5
     _ac.apply(r21)
-    assert _Bld.aura_boost == 0.10 and _Vul.cost_mult == 0.70 and _fac.drone_stats("attack")["speed"] == round(_spd0 * 1.15)
+    _m21 = a21.world.mods
+    _ac.apply(r21, mods=_m21)
+    assert _Bld.aura_boost == 0.10 and _Vul.cost_mult == 0.70 and _fac.drone_stats("attack", mods=_m21)["speed"] == round(_spd0 * 1.15)
     # pieza 5/6 instalada con drones ya desplegados: también ellos aceleran (y vuelven a su velocidad si se quita)
     r21.chassis_installed = 4
-    _ac.apply(r21)
-    _dra = _DCa["attack"](Vector2(500, 500), _fac.drone_stats("attack"), home=Vector2(500, 500))
+    _ac.apply(r21, mods=_m21)
+    _dra = _DCa["attack"](Vector2(500, 500), _fac.drone_stats("attack", mods=_m21), home=Vector2(500, 500))
     assert _dra.speed == _spd0
     r21.chassis_installed = 5
-    _ac.apply(r21)
-    _ac.refresh_drones([_dra])
+    _ac.apply(r21, mods=_m21)
+    _ac.refresh_drones([_dra], _m21)
     assert _dra.speed == _dra.stats["speed"] == round(_spd0 * 1.15)
-    _ac.refresh_drones([_dra])
+    _ac.refresh_drones([_dra], _m21)
     assert _dra.speed == round(_spd0 * 1.15)                                  # no se acumula
     r21.chassis_installed = 0
-    _ac.apply(r21)
-    _ac.refresh_drones([_dra])
+    _ac.apply(r21, mods=_m21)
+    _ac.refresh_drones([_dra], _m21)
     assert _dra.speed == _spd0
     r21.chassis_installed = 5                                                 # el resto del bloque sigue con 5/6
     _ac.apply(r21, mods=a21.world.mods)
@@ -1069,7 +1071,8 @@ def test_038_op_4_persistente_drones_vivos_en_la_base_central_ariete(game):
     a21._aura_wave_warning()
     assert not a21.aura_warned                                                # sin la pieza 1, no hay aviso
     _ac.apply(r21)
-    assert _Bld.aura_boost == 0.0 and _fac.drone_stats("attack")["speed"] == _spd0
+    _ac.apply(r21, mods=_m21)
+    assert _Bld.aura_boost == 0.0 and _fac.drone_stats("attack", mods=_m21)["speed"] == _spd0
     # premio de dron que ya habías comprado: se devuelve la aleación
     r21.drone_upgrades.add("Damage_Attack")
     _al0 = r21.alloy

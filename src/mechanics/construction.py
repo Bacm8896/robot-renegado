@@ -661,7 +661,7 @@ class ConstructionMixin(BunkerMixin):
             return
         self.res.pay(scrap, cores)
         deposit = self._deposit_at(Vector2(rect.center)) if btype == "extractor" else None
-        b = create_building(btype, rect.center, deposit=deposit)
+        b = create_building(btype, rect.center, self.world.mods, deposit=deposit)
         self._register(b)                                                       # construccion instantanea
         self.grid.update()                                                      # BFS al construir
         self._sync_energy()
