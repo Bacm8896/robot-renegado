@@ -26,7 +26,7 @@ from src.mechanics import aura_chassis, combat
 from src.mechanics.base_layout import capture_base, restore_base
 from src.mechanics.bunker import OP4_REQUIRED
 from src.mechanics.construction import ConstructionMixin
-from src.mechanics.commander import NoOperator
+from src.mechanics.commander import NoOperator, Voice
 from src.mechanics.construction_sites import SiteQueueMixin
 from src.mechanics.pathing import FlowField
 from src.mechanics.scenario import scenario_of
@@ -37,20 +37,7 @@ from src.ui.fade import FadeTimer
 from src.ui.tooltips import unit_under
 
 
-_NoOperator = NoOperator                                    # (nombre de siempre: lo importan otras escenas)
-
-
 SIEGE_DENIED = OP4_REQUIRED                                  # consola del Búnker sin los planos de la Fábrica de Drones
-
-
-class _Voice:
-    """Las frases de las órdenes a los drones (DroneSelectionMixin) salen por el diálogo de la Base Central."""
-
-    def __init__(self, scene):
-        self.scene = scene
-
-    def say(self, text, ttl=3.0, sender="VULCANO", **kwargs):
-        self.scene.dialogue.say(sender, text, ttl)
 
 
 class BaseManagementState(SiteQueueMixin, DroneSelectionMixin, ConstructionMixin, State):
@@ -98,11 +85,11 @@ class BaseManagementState(SiteQueueMixin, DroneSelectionMixin, ConstructionMixin
             self.all_sprites.add(dep)
         restore_base(self, self.res)
         self.setup_bunker()                                  # sitio de obra del Búnker (VULCANO lo ensambla con un clic)
-        self.player = _NoOperator()                         # sin avatar: el Operador no existe en esta escena
+        self.player = NoOperator()                          # sin avatar: el Operador no existe en esta escena
         self._make_campaign_terminal()
         self.vulcano = Vulcano(self.CC_POS + Vector2(0, -70))
         self.all_sprites.add(self.vulcano)
-        self.ally = _Voice(self)
+        self.ally = Voice(self, "VULCANO")
         self.selected, self.drag_start, self.drag_now, self.focus_marker, self.order_marker = [], None, None, None, None
         self.res.campaign_run.deserialize_drones(w, factories=self.factories, upgrades=self.res.drone_upgrades,
                                                  rewards=self.res.reward_tracker, on_collect=self.res.add_metal)

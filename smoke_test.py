@@ -1582,7 +1582,7 @@ tg.machine.draw(tg.screen)
 
 print("== Guerra de Asedio: mapa a gran escala, reloj de amenaza, fortaleza evolutiva y nodos de plasma ==")
 from src.config import UNITS as _U5
-from main import Act2State
+from src.scenes.act2 import Act2State
 from src.entities.building import create_building
 from src.entities.drones import DRONE_CLASSES as _DC5
 from src.entities.drones import Bomb as _Bomb5
@@ -4579,7 +4579,7 @@ assert "build" in game.hints.shown
 
 # =============================================================================
 print("== Árbol de mejoras del Operador (Terminal Táctico): dos ramas lineales, solo Núcleos de Plasma ==")
-from main import tree_layout
+from src.scenes.interlude import tree_layout
 # economía separada: el árbol se paga SOLO con núcleos de plasma (la chatarra nunca se toca)
 rm = ResourceManager()
 rm.metal, rm.cores = 5000, 40
@@ -4641,7 +4641,7 @@ game.machine.transition(GameState.ACT_2_BASE)
 term = screens[GameState.ACT_2_BASE]
 layout = tree_layout()
 assert set(layout) == set(U.OPERATOR_TREE) and len({(r_.x, r_.y) for r_ in layout.values()}) == len(U.OPERATOR_TREE)
-from main import TREE_BOTTOM
+from src.scenes.interlude import TREE_BOTTOM
 assert all(r_.right <= C.WINDOW_WIDTH and r_.bottom <= TREE_BOTTOM for r_ in layout.values())   # sobre los drones de la Fábrica
 assert all(d_.top > TREE_BOTTOM + 20 for d_ in term.drone_rects.values())
 assert not any(a_.colliderect(b_) for i_, a_ in enumerate(layout.values()) for b_ in list(layout.values())[i_ + 1:])
@@ -6816,7 +6816,7 @@ print("  DPS (tick real 4 s):", {f"{k_}{'/' + r_ if r_ else ''} vs {e_}": round(
 print("== Prioridad 2: chasis de AURA (escaneo 3/6, dron 6/6), Imán + Recolector, diálogos y victoria ==")
 from src.entities.drones import ReconDrone
 from src.entities.factory import drone_stats as _ds
-from main import victory_texts
+from src.scenes.endings import victory_texts
 # escaneo táctico: con 3/6 el radar de la incursión marca todos los depósitos, el alijo de plasma y el extractor (⚡)
 game.machine.transition(GameState.MENU)
 game.new_campaign()
