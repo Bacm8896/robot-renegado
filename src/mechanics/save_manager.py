@@ -15,14 +15,14 @@ import re
 
 from pygame.math import Vector2
 
+from src.core import paths
 from src.entities.building import LEGACY_STRUCTURES
 from src.mechanics.rewards import RewardTracker
 
 SAVE_VERSION = 1
 DEFAULT_NAME = "Operador"
 MAX_NAME = 12
-SAVE_DIR = os.environ.get("RR_SAVE_DIR") or os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "saves")
+SAVE_DIR = paths.save_dir()        # RR_SAVE_DIR manda; si no, saves/ del proyecto o, en el ejecutable, junto al .exe o APPDATA
 _RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 log = logging.getLogger(__name__)
 

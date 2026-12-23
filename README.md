@@ -43,6 +43,15 @@ python main.py
 
 En Windows, doble clic en `Jugar.bat`.
 
+Atajos de desarrollo para probar sin jugar todo desde el principio (también en Windows, doble clic):
+
+- `Jugar_BaseCentral.bat`: salta el Acto 1 y abre la Base Central, en el Terminal donde eliges qué hacer. Acepta
+  `--nivel N` (nivel de incursión), `--inicial-hecha` (incursión inicial ya completada) y `--modulo` (con el Módulo de
+  Mando y recursos para ensamblar el Búnker).
+- `Jugar_Asedio.bat`: abre directamente la Guerra de Asedio (modo Comandante, mapa de 3000 x 2000).
+
+Los dos usan `tools/start_base_central.py`, que también se puede lanzar con `python`.
+
 Los controles cambian según el modo de juego. En todas las pantallas:
 
 | Acción | Control |

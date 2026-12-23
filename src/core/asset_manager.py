@@ -15,10 +15,12 @@ from pathlib import Path
 
 import pygame
 
+from src.core import paths
+
 log = logging.getLogger("robot_renegado.assets")
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-IMAGES_ROOT = PROJECT_ROOT / "assets" / "images"
+PROJECT_ROOT = paths.resource_root()            # en el ejecutable de PyInstaller, sys._MEIPASS
+IMAGES_ROOT = paths.assets_dir("images")
 ASSET_FOLDERS = ("portraits", "entities", "structures", "tiles")
 
 # Emisor del diálogo -> archivo del retrato (SISTEMA y OPERADOR comparten el avatar del Operador)
