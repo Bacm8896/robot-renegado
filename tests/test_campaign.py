@@ -715,9 +715,9 @@ def test_022_paso_e_tope_de_65_enemigos_consola_del_bunker_victoria_y(game):
     left_click(game, bm6.bunker_site.pos)                                                       # ensambla el Búnker (VULCANO)
     assert rb6.bunker_built and rb6.can_start_siege and bm6.bunker_console is not None
     con6 = bm6.bunker_console
-    assert con6.label == "Iniciar Asedio Táctico a la Fortaleza Enemiga" and con6.prompt_key == "Clic / E" and "Bloqueada" not in con6.label
+    assert con6.label == "Iniciar Asedio Táctico a la Fortaleza de FORJA" and con6.prompt_key == "Clic / E" and "Bloqueada" not in con6.label
     card6 = bm6.hover_card(bm6.camera.to_screen(con6.pos))[1]
-    assert card6["rows"][0][1] == "[Clic / E] Iniciar Asedio Táctico a la Fortaleza Enemiga"   # el tooltip pedido
+    assert card6["rows"][0][1] == "[Clic / E] Iniciar Asedio Táctico a la Fortaleza de FORJA"   # el tooltip pedido
     mp6 = bm6.camera.to_screen(con6.pos)
     mpos[0], mpos[1] = int(mp6.x), int(mp6.y)
     step(game, 2)
@@ -1275,7 +1275,7 @@ def test_081_prioridad_2_chasis_de_aura_escaneo_3_6_dron_6_6_iman(game):
     rv.chassis_installed = 6
     assert victory_texts(rv)[0] == "CHASIS DE AURA COMPLETADO. AURA ESTÁ LIBRE."
     rv.chassis_installed = 4
-    assert victory_texts(rv)[0] == "CHASIS INCOMPLETO. AURA PERMANECE ATRAPADA EN EL BÚNKER."
+    assert victory_texts(rv)[0] == "CHASIS INCOMPLETO. AURA SIGUE SIN CUERPO, SOLO EN TU TRAJE."
     for n_v in (4, 6):
         game.resources.chassis_installed = n_v
         game.machine.transition(GameState.VICTORY)
@@ -1294,7 +1294,7 @@ def test_084_prioridad_3_b_mapas_de_campana_menu_bases_escalables_y(game):
     assert [CM[k]["enemy_bases"] for k in CM] == [1, 2, 3, 4, 5]
     assert all(len(CM[k]["enemy_spawn_positions"]) == CM[k]["enemy_bases"] >= len(CM[k]["rewards"]) for k in CM)
     assert [len(CM[k]["stages"]) for k in CM] == [2, 2, 3, 3, 3]                       # etapas: 2 en los mapas 1-2, 3 en el resto
-    assert all(U.map_reward_ids(CM[k])[-1].startswith("AURA_PART") for k in CM)       # la pieza de AURA, al cerrar el mapa
+    assert [U.map_reward_ids(CM[k])[-1].startswith("AURA_PART") for k in CM] == [True, True, True, False, True]   # la pieza, al cerrar el mapa (Convergencia no guarda)
     assert [CM[k]["total_duration"] for k in CM] == [600, 900, 1200, 1500, 1800] and all(CM[k]["break_time"] == 20 for k in CM)
     assert CM["map_3_siege"]["foundry"] and not CM["map_1_infiltration"].get("foundry")
     assert CM["map_5_nexus"]["foundry"] and not CM["map_4_convergence"].get("foundry")
@@ -1304,7 +1304,7 @@ def test_084_prioridad_3_b_mapas_de_campana_menu_bases_escalables_y(game):
     _m4 = U.campaign_wave_entry(CM["map_4_convergence"], 6)
     assert _m4[0] == "big" and _m4[1] == 10 and "tank" in _m4[2] and _m4[2].count("ariete") >= 1
     _all_rw = [rid for k in CM for rid in U.map_reward_ids(CM[k])]
-    assert sorted(_all_rw) == sorted(set(U.REWARD_DEFINITIONS) - {"AURA_PART_5"}) and len(_all_rw) == len(set(_all_rw))   # 15 de 16: 4 piezas + 1 de reserva
+    assert sorted(_all_rw) == sorted(set(U.REWARD_DEFINITIONS) - {"AURA_PART_4", "AURA_PART_5"}) and len(_all_rw) == len(set(_all_rw))   # 14 de 16: piezas en los mapas 1, 2, 3 y 5
     assert [CM[k].get("label") for k in CM] == [None, None, None, "EXTREMO", "EXTREMO"]
     assert _EB((0, 0), "medium").garrison_key == "medium" and _EB((0, 0), "medium", garrison_key="medium_guard").garrison_key == "medium_guard"
     assert sum(1 for k_, _, r_g in U.ENEMY_BASES["garrison"]["medium_guard"] if r_g == "sentinel" and k_ == "torreta_pesada") == 2
@@ -2161,7 +2161,7 @@ def test_109_premios_nombre_de_la_pieza_de_reserva_en_units_y_rewards_sin_pygame
     """El nombre de la pieza de reserva sale de UNITS y el historial de premios no depende de pygame"""
     import src.mechanics.rewards as _rw
     from src.scenes.campaign_menu import reward_name as _rname
-    assert _rname("AURA_PART_6") == U.REWARD_MENU_NAMES["AURA_PART_6"] == "Pieza de AURA de reserva"
+    assert _rname("AURA_PART_6") == U.REWARD_MENU_NAMES["AURA_PART_6"] == "Última pieza de AURA"
     assert _rname("AURA_PART_2") == "Pieza de AURA"
     assert not hasattr(_rw, "pygame")
     tr = _rw.RewardTracker()

@@ -13,11 +13,13 @@ from main import Game
 from src.config import UNITS as U
 from src.managers.state_machine import GameState, SubAct
 from src.map.levels import Level
+from src.mechanics import first_tips as FT
 from src.mechanics import vulcan_advisor as VA
 import src.scenes.level_base as level_base_mod
 from src.scenes.level_base import LevelScene
 
 VA.ENABLED = False                                   # la Base Central sin tutorial salvo en su bloque de pruebas
+FT.ENABLED = False                                   # sin avisos de primera vez salvo en sus propias pruebas
 level_base_mod.roll_drop = lambda kind, rng=random: 25      # drops deterministas en las pruebas de campaña
 
 

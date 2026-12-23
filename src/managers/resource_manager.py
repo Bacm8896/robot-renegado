@@ -66,6 +66,7 @@ class CampaignRun:
         self.player_name = "Operador"    # nombre que el Operador le da a AURA en el 1.2 (perfil de guardado saves/{nombre}.json)
         self.named = False               # ¿ya lo dijo? Sin nombre no hay autoguardado (partidas heredadas: "Operador")
         self.tutorial_done = set()       # hitos del Mentor VULCANO terminados (o saltados): src/mechanics/vulcan_advisor.py
+        self.tips_seen = set()           # avisos de primera vez ya mostrados (UNITS.FIRST_TIPS): src/mechanics/first_tips.py
         self.ops_cleared = set()         # operaciones de incursión superadas (UNITS.INCURSION_OPS): abren la siguiente
         self.factory_blueprints = False  # planos de la Fábrica de Drones (Op 4): exigidos por la consola del asedio
         self.legacy_core_refund = 0      # Núcleos por nodos del árbol anterior que ya no existen (se cobran con claim_core_refund)
@@ -130,7 +131,8 @@ class CampaignRun:
                 "siege_cores_earned": self.siege_cores_earned, "campaign_completed": self.campaign_completed,
                 "op_nodes": sorted(self.op_nodes), "legacy_core_refund": self.legacy_core_refund, "timer": self._timer,
                 "medkits": self.medkits, "player_name": self.player_name, "named": self.named,
-                "tutorial_done": sorted(self.tutorial_done), "ops_cleared": sorted(self.ops_cleared),
+                "tutorial_done": sorted(self.tutorial_done), "tips_seen": sorted(self.tips_seen),
+                "ops_cleared": sorted(self.ops_cleared),
                 "factory_blueprints": self.factory_blueprints,
                 "drone_origin": list(self.drone_origin) if self.drone_origin is not None else None}
 
@@ -157,6 +159,10 @@ class CampaignRun:
         run.player_name = str(data.get("player_name") or "Operador")          # partidas anteriores: "Operador"
         run.named = bool(data.get("named", "player_name" in data))
         run.tutorial_done = set(data.get("tutorial_done", ()))               # partidas anteriores: sin hitos
+        if "tips_seen" in data:
+            run.tips_seen = {k for k in data["tips_seen"] if k in U.FIRST_TIPS}
+        elif run.completed_maps:                                          # partidas anteriores ya avanzadas: no se repiten
+            run.tips_seen = set(U.FIRST_TIPS)
         run.ops_cleared = {k for k in data.get("ops_cleared", ()) if k in U.INCURSION_OPS}
         run.factory_blueprints = bool(data.get("factory_blueprints", False))
         origin = data.get("drone_origin")

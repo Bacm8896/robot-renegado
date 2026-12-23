@@ -148,9 +148,10 @@ class SiegeState(SiteQueueMixin, Act2State):
             self.dialogue.say("SISTEMA", "Reintento del asedio: conservas tus recursos (mínimo de rescate "
                                          f"{C.RESCUE_METAL} de chatarra).", 6)
         else:
-            self.dialogue.say("AURA", f"{res.player_name}, Guerra de Asedio: la Fortaleza enemiga evoluciona con el "
-                                      "tiempo. Cuanto más tardes, "
-                                      "más fuerte será.", blocking=True)
+            self.dialogue.say("AURA", f"{res.player_name}, esta es la Fortaleza de FORJA: su último refugio. Evoluciona "
+                                      "con el tiempo: cuanto más tardes, más fuerte será.", blocking=True)
+            self.dialogue.say("FORJA", "Llegas tarde, piloto. Mientras corra mi reloj, esta ciudad seguirá a oscuras.",
+                              blocking=True)
             self.dialogue.say("VULCANO", "Elige una estructura y haz clic: construiré donde me digas. "
                                          "Clic derecho: tus drones atacan ese punto.", blocking=True)
 
@@ -333,7 +334,7 @@ class SiegeState(SiteQueueMixin, Act2State):
         for b in list(self.world.hostile):
             if getattr(b, "fire_timer", None) is not None:
                 b.fire_timer = 10 ** 9
-        self.ally.say("¡Núcleo de la Fortaleza demolido! El asedio ha terminado.", 6)
+        self.ally.say("¡Núcleo de la Fortaleza demolido! FORJA se apaga y la red vuelve a la ciudad.", 6)
         self.end_timer = 3.0
 
     def _summary(self):

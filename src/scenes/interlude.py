@@ -8,6 +8,8 @@ import config as C
 from src.config import UNITS as U
 from src.core.audio_manager import audio
 from src.managers.state_machine import GameState, State, SubAct
+from src.mechanics import first_tips
+from src.ui.fade import FadeTimer, blit_faded, layer
 from src.ui.text_fit import clip, fit_px, wrap_px
 from src.ui.tooltips import node_card
 
@@ -49,6 +51,50 @@ class InterludeState(State):
         self.tech_rects = {key: pygame.Rect(640 + i * 153, 684, 148, 32)
                            for i, key in enumerate(U.TURRET_TECH)}        # especializaciones de torreta (Tech-Tree)
         self.upgrade_msg = ""
+        self.tip_fade = None                                   # tarjeta de AURA: dónde están sus piezas y qué es el árbol
+        if not first_tips.seen(r, "terminal"):
+            first_tips.take(r, "terminal")
+            self.show_tip()
+
+    # --- tarjeta de primera vez de AURA ([P] la vuelve a mostrar) ---
+    def show_tip(self):
+        self.tip_fade = FadeTimer(hold=U.TERMINAL_TIP["hold"])
+
+    @property
+    def tip_visible(self):
+        return self.tip_fade is not None and self.tip_fade.visible
+
+    def update(self, dt):
+        if self.tip_fade is not None:
+            self.tip_fade.update(dt)
+            if not self.tip_fade.visible:
+                self.tip_fade = None
+
+    def _draw_tip(self, screen):
+        hud, r, spec = self.game.hud, self.game.resources, U.TERMINAL_TIP
+        rows = first_tips.terminal_rows(r)
+        w = 780
+        tree = [ln for text in spec["tree"] for ln in wrap_px(hud, text, w - 40)]
+        h = 70 + 24 * (len(rows) + 1) + 14 + 20 * len(tree) + 34
+        surf = layer((w, h))
+        surf.fill((6, 14, 18, 250))                            # fondo opaco: lo de detrás no se lee a través
+        hud.panel(surf, pygame.Rect(0, 0, w, h), C.CYAN)
+        found = f"{min(r.chassis_found, C.CHASSIS_TOTAL_PARTS)}/{C.CHASSIS_TOTAL_PARTS}"
+        hud.text(surf, f"{spec['title']} ({found})", (20, 14), "m", C.CYAN)
+        y = 52
+        for where, what, done in rows:
+            hud.text(surf, fit_px(hud, where, 310), (24, y), "s", C.GREEN if done else C.WHITE, shadow=False)
+            hud.text(surf, fit_px(hud, what, 290), (340, y), "s", (190, 195, 210), shadow=False)
+            hud.text(surf, "RECUPERADA" if done else "FALTA", (w - 124, y), "s", C.GREEN if done else C.ORANGE, shadow=False)
+            y += 24
+        hud.text(surf, spec["refuge"], (24, y), "s", C.MAGENTA, shadow=False)
+        y += 38
+        for ln in tree:
+            hud.text(surf, ln, (20, y), "s", C.YELLOW, shadow=False)
+            y += 20
+        hud.text(surf, "Cualquier tecla o clic la cierra · [P] la vuelve a mostrar", (20, h - 26), "s", C.DARK_GRAY,
+                 shadow=False)
+        blit_faded(screen, surf, (C.WINDOW_WIDTH // 2 - w // 2, 150), self.tip_fade.alpha)
 
     # --- árbol de mejoras del Operador (persistente entre actos) ---
     def _buy_node(self, node):
@@ -156,6 +202,12 @@ class InterludeState(State):
         return True
 
     def handle_event(self, event):
+        if self.tip_visible and event.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
+            self.tip_fade = None                               # la tarjeta se cierra y se come la pulsación
+            return
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_p:
+            self.show_tip()
+            return
         if event.type == pygame.KEYDOWN:
             digits = (pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5)
             if event.key == pygame.K_ESCAPE:
@@ -313,3 +365,5 @@ class InterludeState(State):
             tt.clear()
         elif tt.hover(("node", hovered)):
             hud.draw_card(screen, mouse, node_card(hovered, r))
+        if self.tip_visible:
+            self._draw_tip(screen)
