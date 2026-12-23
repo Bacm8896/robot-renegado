@@ -1,0 +1,29 @@
+# Pruebas sin ventana en cada push y pull request: balance (verify_balance) y todas las pruebas de tests/ (pytest).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Carpeta temporal para los perfiles (los de prueba nunca tocan saves/)
+        run: echo "RR_SAVE_DIR=$RUNNER_TEMP/saves" >> "$GITHUB_ENV"
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Balance (verify_balance)
+        run: python src/verify_balance.py
+      - name: Pruebas (pytest)
+        run: python -m pytest -q

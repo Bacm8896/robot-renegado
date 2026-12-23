@@ -36,8 +36,9 @@ def _stats(kind, color):
 
 
 class Building(GameSprite):
-    """Estructura del jugador: muro, torretas (Twin-Autocannon, Balista, Tesla, Lanzallamas), baluarte, Foco Vigía,
-    Centro de Control y (subclases) red eléctrica y extractor. Todas las cifras salen de UNITS."""
+    """Estructura del jugador: muro, torretas (Torreta Ligera y Balista, con sus rutas Minigun, Lanzallamas, Perforante y
+    Tesla), Foco Vigía, Fábrica, Compuerta, Centro de Control y (subclases) red eléctrica y extractor. Todas las cifras
+    salen de UNITS."""
     layer = 1
     casts_shadow = True
     recoil_t = 0.0                # 1 -> 0 en 0.1 s tras disparar: el cañón retrocede 3 px

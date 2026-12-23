@@ -210,7 +210,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         return s
 
     def _on_scrap_collected(self, value):
-        """Chatarra al inventario (recogida a pie, con E o aspirada por el Magneto)."""
+        """Chatarra al inventario (la recogen los drones de la Fábrica o se recoge sola del suelo tras unos segundos)."""
         self.res.add_metal(value)
         self.recovered += value
         self.foundry.intercept(value)                       # chatarra interceptada: oleadas mas debiles
