@@ -19,6 +19,7 @@ from src.entities.scrap import ScrapItem
 from src.managers.state_machine import GameState, State, SubAct
 from src.map.game_map import Camera
 from src.mechanics import aura_chassis, combat
+from src.mechanics.modifiers import Modifiers
 from src.mechanics.pathing import FlowField
 from src.ui.dialogue_box import DialogueBox
 from src.ui.tooltips import pickup_card, pickup_under
@@ -39,7 +40,8 @@ class LevelScene(State):
         g = self.game
         self.retried = g.begin_sub_act(self.SUB_ACT)
         self.res = g.resources
-        aura_chassis.apply(self.res, commander=False)      # habilidades de AURA (la rama de Mando no cuenta: hay Operador)
+        mods = Modifiers()
+        aura_chassis.apply(self.res, commander=False, mods=mods)   # habilidades de AURA (la rama de Mando no cuenta: hay Operador)
         combat.FX.clear()
         self.level = self.make_level()
         self.map_rect = pygame.Rect(0, 0, *self.level.size)
@@ -49,7 +51,7 @@ class LevelScene(State):
         self.dynamic = pygame.sprite.Group()           # sprites con update(dt) propio
         self.interactables = []
         self.blockers = pygame.sprite.Group(self.level.solids)   # lo que frena las balas
-        self.world = WorldRefs(all_sprites=self.all_sprites, bounds=self.map_rect)
+        self.world = WorldRefs(all_sprites=self.all_sprites, bounds=self.map_rect, mods=mods)
         w = self.world
         w.solids.add(*self.level.solids)
         self.nav = FlowField(*self.level.size, hard=self.level.wall_cells)

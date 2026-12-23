@@ -3,6 +3,7 @@ import pygame
 from pygame.math import Vector2
 
 import config as C
+from src.mechanics.modifiers import Modifiers
 
 _ZERO = Vector2()
 
@@ -75,4 +76,5 @@ class WorldRefs:
         self.bullets = pygame.sprite.Group()      # balas del jugador, torres y drones
         self.enemy_bullets = pygame.sprite.Group()
         self.spawn_guards = None
+        self.mods = Modifiers()                   # premios, AURA y rama de Mando de esta escena
         self.__dict__.update(kwargs)

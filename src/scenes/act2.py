@@ -34,6 +34,7 @@ from src.mechanics.base_layout import capture_base, restore_base
 from src.mechanics.commander import Absent, NoOperator
 from src.mechanics.construction import ConstructionMixin
 from src.mechanics.fog import MapFog
+from src.mechanics.modifiers import Modifiers
 from src.mechanics.pathing import FlowField
 from src.mechanics.scenario import scenario_of
 from src.mechanics.selection import DroneSelectionMixin
@@ -61,7 +62,8 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         self.sub_act = SubAct.S2_2 if self.assault else SubAct.S2_1
         retried = self.game.begin_sub_act(self.sub_act)
         self.res = self.game.resources
-        aura_chassis.apply(self.res)   # habilidades de las piezas de AURA instaladas (torretas, VULCANO, drones)
+        mods = Modifiers()
+        aura_chassis.apply(self.res, mods=mods)   # habilidades de las piezas de AURA instaladas (torretas, VULCANO, drones)
         run = self.res.campaign_run
         if retried and not self.assault:                   # reintento del mapa: base, drones y AURA como al empezarlo
             run.start_map(self.res.campaign_map, res=self.res)
@@ -85,7 +87,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         self.game_map = GameMap.arena(self.map_w, self.map_h, self.CC_POS, self.FOUNDRY_POS)
         self.camera = Camera(C.WINDOW_WIDTH, C.WINDOW_HEIGHT)
         self.all_sprites = pygame.sprite.Group()
-        self.world = WorldRefs(all_sprites=self.all_sprites, bounds=map_rect)
+        self.world = WorldRefs(all_sprites=self.all_sprites, bounds=map_rect, mods=mods)
         w = self.world
         self._init_construction()
         self.build_menu = BUILD_MENU
