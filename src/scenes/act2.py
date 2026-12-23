@@ -239,7 +239,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
             self.all_sprites.add(item)
             if random.random() < C.SCAVENGER_DISPATCH_CHANCE:             # los núcleos también atraen carroñeros
                 self.pending_scavs.append([random.uniform(*C.SCAVENGER_DELAY), item])
-        value = roll_drop(enemy.enemy_type)                 # probabilidad y cantidad según el tipo (UNITS)
+        value = roll_drop(enemy.enemy_type, scrap_mult=self.world.mods.scrap_mult)   # probabilidad y cantidad según el tipo (UNITS)
         if value:
             scrap = self._drop_scrap(enemy.pos, value)
             if random.random() < C.SCAVENGER_DISPATCH_CHANCE:

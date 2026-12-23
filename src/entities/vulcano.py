@@ -8,7 +8,7 @@ from pygame.math import Vector2
 import config as C
 from src.config import UNITS as U
 from src.entities import GameSprite
-from src.mechanics import combat
+from src.mechanics import combat, modifiers
 from src.ui import structure_art as art
 
 
@@ -222,7 +222,7 @@ class Vulcano(GameSprite):
         reserve = C.VULCANO_SCRAP_RESERVE
         if target is not None and resources.metal > reserve:
             amount = min(C.VULCANO_REPAIR_RATE * dt, target.max_hp - target.hp)
-            debt = self.debt + amount * C.VULCANO_METAL_PER_HP * Vulcano.cost_mult
+            debt = self.debt + amount * C.VULCANO_METAL_PER_HP * modifiers.of(world).repair_cost_mult
             whole = int(debt)
             if resources.metal - whole >= reserve:                 # el pago no cruza la reserva básica
                 if whole > 0:
