@@ -7,7 +7,7 @@ from pygame.math import Vector2
 
 import config as C
 from src.entities import GameSprite
-from src.ui import entity_art, loot_art
+from src.ui import entity_art, fonts, loot_art
 
 _font = None
 
@@ -15,7 +15,7 @@ _font = None
 def _prompt_font():
     global _font
     if _font is None:
-        _font = pygame.font.SysFont("consolas", 15, bold=True)
+        _font = fonts.mono(15)
     return _font
 
 

@@ -7,6 +7,7 @@ from pygame.math import Vector2
 
 import config as C
 from src.config import UNITS as U
+from src.ui import fonts
 
 
 class Effects:
@@ -139,7 +140,7 @@ class Effects:
                              (round(pos.x - offset.x), round(pos.y - offset.y), size, size))
         if self.floaters:
             if self._font is None:
-                self._font = pygame.font.SysFont("consolas", 22, bold=True)
+                self._font = fonts.mono(22)
             for pos, life, text, color in self.floaters:
                 k = min(1.0, life / (self.FLOATER_LIFE * 0.5))
                 p = (round(pos.x - offset.x), round(pos.y - offset.y))
