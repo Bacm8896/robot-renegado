@@ -13,7 +13,6 @@ from src.entities.core_item import CoreItem
 from src.entities.enemy import Enemy, ammo_drop_chance, roll_core_drop, roll_drop
 from src.entities.medkit import Medkit, medkit_drop_chance
 from src.entities.player import Player
-from src.entities.projectile import Projectile
 from src.core.audio_manager import audio
 from src.entities.scrap import ScrapItem
 from src.managers.state_machine import GameState, State, SubAct
@@ -45,7 +44,6 @@ class LevelScene(State):
         combat.FX.clear()
         self.level = self.make_level()
         self.map_rect = pygame.Rect(0, 0, *self.level.size)
-        Projectile.world_rect = self.map_rect
         self.camera = Camera(C.WINDOW_WIDTH, C.WINDOW_HEIGHT)
         self.all_sprites = pygame.sprite.Group()
         self.dynamic = pygame.sprite.Group()           # sprites con update(dt) propio
@@ -368,8 +366,8 @@ class LevelScene(State):
         self.dynamic.update(dt)
         w.enemies.update(dt, w.structures, self.nav, w.solids)
         w.bosses.update(dt, w)
-        w.bullets.update(dt)
-        w.enemy_bullets.update(dt)
+        w.bullets.update(dt, w.bounds)                  # las balas se pierden al salir del mapa
+        w.enemy_bullets.update(dt, w.bounds)
         w.shells.update(dt)
         w.scraps.update(dt, self.player)
         w.ammo_boxes.update(dt, self.player)

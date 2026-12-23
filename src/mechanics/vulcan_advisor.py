@@ -296,7 +296,7 @@ class VulcanAdvisor:
         y = sc.CC_POS.y + random.uniform(-70, 70)
         start = Vector2(min(sc.map_w - 30, sc.CC_POS.x + SPAWN_DIST), y)
         if kind == "scavenger":
-            foe = ScavengerDrone(Vector2(sc.map_w + 30, y))
+            foe = ScavengerDrone(Vector2(sc.map_w + 30, y), arena=w.bounds)
             foe.on_death = foe.on_escape = self._foe_gone
             w.scavengers.add(foe)
         else:
@@ -326,8 +326,8 @@ class VulcanAdvisor:
         w.enemies.update(dt, w.structures, sc.nav)
         w.scavengers.update(dt, w.scraps, w.core_items, w.pylons)
         w.structures.update(dt, w.targets, w.bullets)
-        w.bullets.update(dt)
-        w.enemy_bullets.update(dt)
+        w.bullets.update(dt, w.bounds)                  # las balas se pierden al salir del mapa
+        w.enemy_bullets.update(dt, w.bounds)
         w.shells.update(dt)
         w.scraps.update(dt, None)
         combat.resolve_projectiles(w.bullets, w.enemies, w.scavengers)
