@@ -569,7 +569,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
             self.boon_energy += spec["energy"]
             self._sync_energy()
         if "turret_damage" in spec:
-            Building.damage_boost += spec["turret_damage"]
+            self.world.mods.reward_turret_damage += spec["turret_damage"]
         self.ally.say(f"Premio elegido: {spec['name']}. {spec['description']}.", 5, sender="SISTEMA")
         audio.play("build_mode_off")
         return bid

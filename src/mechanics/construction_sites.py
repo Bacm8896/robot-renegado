@@ -31,7 +31,7 @@ class SiteQueueMixin:
         stats = Building.STATS[btype]
         scrap, cores = self._cost(btype), stats["cores"]
         queued_energy = sum(s.energy for s in self.sites)
-        need = Building.energy_need(btype)                          # con la Red Eficiente, las torretas piden menos
+        need = Building.energy_need(btype, self.world.mods)            # con la Red Eficiente, las torretas piden menos
         if need > self.energy_free() - queued_energy:
             self.notify(f"Energía insuficiente: {Building.LABELS[btype]} necesita {need} y quedan "
                         f"{self.energy_free() - queued_energy}. Extiende la red con más pilones.", 3)

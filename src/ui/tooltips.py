@@ -43,11 +43,12 @@ def _stat_lines(stats, route=None):
     return lines
 
 
-def building_card(btype, scrap, resources=None, energy_free=None):
-    """Tarjeta del botón de construcción: costo (⚙ 🔷 ⚡), atributos, función, efectiva vs y acción."""
+def building_card(btype, scrap, resources=None, energy_free=None, mods=None):
+    """Tarjeta del botón de construcción: costo (⚙ 🔷 ⚡), atributos, función, efectiva vs y acción. `mods`: los
+    modificadores de la escena (la Red Eficiente baja la energía de las torretas)."""
     from src.entities.building import Building
     stats = Building.STATS[btype]
-    energy = Building.energy_need(btype)                 # con la Red Eficiente (rama de Mando), las torretas piden menos
+    energy = Building.energy_need(btype, mods)           # con la Red Eficiente (rama de Mando), las torretas piden menos
     afford = (True, True, True)
     if resources is not None:
         afford = (resources.can_afford(scrap), resources.cores >= stats["cores"],
