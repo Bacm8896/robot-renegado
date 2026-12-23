@@ -75,7 +75,7 @@ Los controles cambian según el modo de juego. En todas las pantallas:
 | Ordenar / menú de estructura | Clic derecho |
 | Reparar | R + clic izquierdo |
 | Árbol de mejoras | T (T o Esc lo cierra) |
-| Saltar la preparación o el respiro entre oleadas | N |
+| Saltar la preparación o el respiro entre oleadas | N (el respiro solo en los mapas de campaña) |
 | Elegir premio al destruir una base | 1-3 o clic en la tarjeta |
 
 **Base Central · perspectiva de VULCANO**
