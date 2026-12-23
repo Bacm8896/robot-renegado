@@ -71,3 +71,31 @@ def test_113_esc_en_la_victoria_vuelve_al_menu_y_guarda_el_mapa(game):
     fresh = ResourceManager()
     saves.apply_save(fresh, saves.read(game.last_save))
     assert key in fresh.campaign_run.completed_maps
+
+
+def test_114_m_silencia_y_devuelve_el_sonido_salvo_al_escribir_un_nombre(game):
+    """M silencia efectos y música y otra M devuelve los volúmenes; en la caja de un nombre, M es una letra"""
+    from src.core.audio_manager import audio
+    sfx, music = audio.sfx_volume, audio.music_volume
+    game.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_m, unicode="m"))
+    assert audio.muted and audio.sfx_volume == 0.0 and audio.music_volume == 0.0
+    assert "silenciado" in game.notice_text
+    game.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_m, unicode="m"))
+    assert not audio.muted and (audio.sfx_volume, audio.music_volume) == (sfx, music)
+    menu = game.machine.active
+    menu.mode = "continue"                                          # lista de perfiles: la caja para escribir un nombre
+    game.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_m, unicode="m"))
+    assert not audio.muted and menu.typed.text.endswith("m")        # la M fue a la caja del nombre
+
+
+def test_115_f11_sin_ventana_no_rompe_la_pantalla(game):
+    """F11 sin ventana real (modo dummy) no cambia el tamaño de la pantalla ni el estado, y avisa"""
+    import config as C
+    state = game.machine.current_state
+    game.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F11))
+    step(game, 2)
+    assert game.screen.get_size() == (C.WINDOW_WIDTH, C.WINDOW_HEIGHT)
+    assert pygame.display.get_surface().get_size() == (C.WINDOW_WIDTH, C.WINDOW_HEIGHT)
+    assert game.machine.current_state is state and game.fullscreen is False
+    assert "no disponible" in game.notice_text
+    game.draw_notice(game.screen)                                    # el aviso se dibuja sin errores

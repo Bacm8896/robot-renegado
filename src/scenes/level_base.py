@@ -238,6 +238,9 @@ class LevelScene(State):
             e.target_pos = Vector2(p.pos) if e.chasing else Vector2(e.pos)
 
     # ------------------------------------------------------------------ eventos
+    def text_input_active(self):
+        return self.name_prompt is not None              # AURA pide el nombre: la M es una letra
+
     def handle_event(self, event):
         if self.dialogue.blocking_active:
             # Diálogo narrativo: ESPACIO / ENTER / E / clic izquierdo avanzan; el resto se ignora

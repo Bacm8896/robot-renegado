@@ -6,10 +6,12 @@ Punto de entrada: `Game` registra cada estado del juego en la máquina de estado
 autoguardados. Las escenas viven en src/scenes/."""
 import logging
 import sys
+import time
 
 import pygame
 
 import config as C
+from src.core.audio_manager import audio
 from src.managers.resource_manager import ResourceManager
 from src.managers.state_machine import FIRST_STATE_OF, GameState, StateMachine, SubAct
 from src.mechanics import save_manager as saves
@@ -50,6 +52,8 @@ class Game:
         self.retry_pending = False
         self.last_save = None         # ruta del último autoguardado del perfil
         self.running = True
+        self.fullscreen = False
+        self.notice_text, self.notice_until = "", 0.0     # aviso breve de las teclas globales (F11, M)
         self.machine = StateMachine()
         act2 = Act2State(self)
         for gs, screen in ((GameState.MENU, MainMenuState(self)),
@@ -160,6 +164,53 @@ class Game:
         self.retry_pending = True
         self.machine.transition(FIRST_STATE_OF[self.machine.sub_act])
 
+    # --- teclas globales: valen en todas las pantallas ---
+    def handle_event(self, event):
+        """Primero las teclas globales (F11 pantalla completa, M silencio); el resto va a la pantalla activa."""
+        if event.type == pygame.KEYDOWN and self.global_key(event):
+            return
+        self.machine.handle_event(event)
+
+    def global_key(self, event):
+        if event.key == pygame.K_F11:
+            self.toggle_fullscreen()
+            return True
+        if event.key == pygame.K_m and not self.machine.active.text_input_active():   # escribiendo un nombre, M es letra
+            self.toggle_mute()
+            return True
+        return False
+
+    def notify(self, text, seconds=2.0):
+        self.notice_text, self.notice_until = text, time.monotonic() + seconds
+
+    def toggle_mute(self):
+        self.notify("Sonido: silenciado (M lo devuelve)" if audio.toggle_mute() else "Sonido: activado")
+        return audio.muted
+
+    def toggle_fullscreen(self):
+        """[F11] Pantalla completa o ventana. Sin ventana real (modo `dummy` de las pruebas) o si el sistema no lo admite,
+        no cambia nada y lo avisa. No usa pygame.SCALED: en modo `dummy` no puede crear su renderer y deja la pantalla
+        con otro tamaño."""
+        try:
+            pygame.display.toggle_fullscreen()
+        except pygame.error as exc:
+            logging.getLogger(__name__).warning("pantalla completa no disponible: %s", exc)
+            self.notify("Pantalla completa no disponible en este sistema")
+            return self.fullscreen
+        self.screen = pygame.display.get_surface() or self.screen
+        self.fullscreen = not self.fullscreen
+        self.notify("Pantalla completa (F11 vuelve a la ventana)" if self.fullscreen else "Modo ventana")
+        return self.fullscreen
+
+    def draw_notice(self, screen):
+        """Aviso de las teclas globales, abajo a la derecha, unos 2 s."""
+        if not self.notice_text or time.monotonic() >= self.notice_until:
+            return
+        img = self.hud._render("s", self.notice_text, C.CYAN)
+        rect = img.get_rect(bottomright=(C.WINDOW_WIDTH - 12, C.WINDOW_HEIGHT - 10)).inflate(16, 8)
+        self.hud.panel(screen, rect, C.CYAN)
+        screen.blit(img, img.get_rect(center=rect.center))
+
     def run(self, max_frames=None):
         frames = 0
         while self.running:
@@ -169,9 +220,10 @@ class Game:
                 if event.type == pygame.QUIT:
                     self.running = False
                 else:
-                    self.machine.handle_event(event)
+                    self.handle_event(event)
             self.machine.update(dt)
             self.machine.draw(self.screen)
+            self.draw_notice(self.screen)
             pygame.display.flip()
             frames += 1
             if max_frames is not None and frames >= max_frames:

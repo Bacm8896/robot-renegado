@@ -10,7 +10,7 @@
   así las pruebas comprueban qué eventos dispararon sonido.
 
 Uso: `from src.core.audio_manager import audio` y `audio.play("rifle")`, `audio.play_music("menu")`,
-`audio.set_sfx_volume(0.6)`, `audio.set_music_volume(0.3)`."""
+`audio.set_sfx_volume(0.6)`, `audio.set_music_volume(0.3)`, `audio.toggle_mute()` (tecla M)."""
 import array
 import collections
 import logging
@@ -126,6 +126,7 @@ class AudioManager:
         self._cache = {}
         self._last = {}
         self._reserved = {}
+        self._unmuted = None             # (efectos, música) antes de silenciar con [M]; None = con sonido
 
     # --- inicialización resistente ---
     @property
@@ -169,6 +170,24 @@ class AudioManager:
                 self._reserved["music"].set_volume(self.music_volume)
             except pygame.error:
                 pass
+
+    @property
+    def muted(self):
+        return self._unmuted is not None
+
+    def toggle_mute(self):
+        """[M] Silencia efectos y música a la vez, o devuelve los volúmenes que había. Solo dura la sesión: no se guarda en
+        el perfil. Devuelve True si queda en silencio."""
+        if self._unmuted is None:
+            self._unmuted = (self.sfx_volume, self.music_volume)
+            self.set_sfx_volume(0.0)
+            self.set_music_volume(0.0)
+        else:
+            sfx, music = self._unmuted
+            self._unmuted = None
+            self.set_sfx_volume(sfx)
+            self.set_music_volume(music)
+        return self.muted
 
     # --- carga ---
     @staticmethod

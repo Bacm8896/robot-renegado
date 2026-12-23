@@ -43,7 +43,13 @@ python main.py
 
 En Windows, doble clic en `Jugar.bat`.
 
-Los controles cambian según el modo de juego.
+Los controles cambian según el modo de juego. En todas las pantallas:
+
+| Acción | Control |
+|---|---|
+| Silenciar o devolver el sonido (efectos y música) | M (no actúa mientras escribes tu nombre) |
+| Pantalla completa o ventana | F11 |
+| Volver al menú principal | Esc en el Terminal (guarda antes), en la victoria y en el reintento |
 
 **Acto 1 · pilotas el Operador**
 
@@ -68,7 +74,7 @@ Los controles cambian según el modo de juego.
 | Seleccionar drones | Clic izquierdo o arrastrar una caja |
 | Ordenar / menú de estructura | Clic derecho |
 | Reparar | R + clic izquierdo |
-| Árbol de mejoras | T |
+| Árbol de mejoras | T (T o Esc lo cierra) |
 | Saltar la preparación o el respiro entre oleadas | N |
 | Elegir premio al destruir una base | 1-3 o clic en la tarjeta |
 

@@ -90,6 +90,10 @@ class State:
     def handle_event(self, event):
         pass
 
+    def text_input_active(self):
+        """True mientras la pantalla espera que se escriba texto (un nombre): las teclas globales (M) no actúan."""
+        return False
+
     def update(self, dt):
         pass
 
