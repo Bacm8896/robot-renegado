@@ -39,7 +39,7 @@ from src.scenes.campaign_menu import CampaignMenuState as _CMS
 from src.scenes.endings import victory_texts
 from src.ui.dialogue_box import SENDER_COLORS as _SC, SENDER_ROLES as _SR
 
-from helpers import build, build_bm, campaign_act2, campaign_menu, CM, dismiss, held, left_click, mpos, new_act2, press, raze, SAVE_TMP, step, teleport
+from helpers import build, build_bm, campaign_act2, campaign_menu, clear_stages, CM, dismiss, held, left_click, mpos, new_act2, press, raze, SAVE_TMP, step, teleport
 
 
 def test_004_mapas_transitables_de_extremo_a_extremo():
@@ -1292,7 +1292,9 @@ def test_084_prioridad_3_b_mapas_de_campana_menu_bases_escalables_y(game):
     assert [CM[k]["difficulty"] for k in CM] == ["easy", "medium", "hard", "hard", "hard"]
     assert [CM[k]["map_size"] for k in CM] == [(2000, 1500), (2250, 1750), (2500, 2000), (2750, 2000), (3000, 2250)]
     assert [CM[k]["enemy_bases"] for k in CM] == [1, 2, 3, 4, 5]
-    assert all(len(CM[k]["enemy_spawn_positions"]) == CM[k]["enemy_bases"] == len(CM[k]["rewards"]) or k == "map_3_siege" for k in CM)
+    assert all(len(CM[k]["enemy_spawn_positions"]) == CM[k]["enemy_bases"] >= len(CM[k]["rewards"]) for k in CM)
+    assert [len(CM[k]["stages"]) for k in CM] == [2, 2, 3, 3, 3]                       # etapas: 2 en los mapas 1-2, 3 en el resto
+    assert all(U.map_reward_ids(CM[k])[-1].startswith("AURA_PART") for k in CM)       # la pieza de AURA, al cerrar el mapa
     assert [CM[k]["total_duration"] for k in CM] == [600, 900, 1200, 1500, 1800] and all(CM[k]["break_time"] == 20 for k in CM)
     assert CM["map_3_siege"]["foundry"] and not CM["map_1_infiltration"].get("foundry")
     assert CM["map_5_nexus"]["foundry"] and not CM["map_4_convergence"].get("foundry")
@@ -1301,7 +1303,7 @@ def test_084_prioridad_3_b_mapas_de_campana_menu_bases_escalables_y(game):
     assert U.campaign_wave_roster(12, "elite", big=True).count("tank") == 2
     _m4 = U.campaign_wave_entry(CM["map_4_convergence"], 6)
     assert _m4[0] == "big" and _m4[1] == 10 and "tank" in _m4[2] and _m4[2].count("ariete") >= 1
-    _all_rw = [r["id"] for k in CM for r in CM[k]["rewards"]]
+    _all_rw = [rid for k in CM for rid in U.map_reward_ids(CM[k])]
     assert sorted(_all_rw) == sorted(set(U.REWARD_DEFINITIONS) - {"AURA_PART_5"}) and len(_all_rw) == len(set(_all_rw))   # 15 de 16: 4 piezas + 1 de reserva
     assert [CM[k].get("label") for k in CM] == [None, None, None, "EXTREMO", "EXTREMO"]
     assert _EB((0, 0), "medium").garrison_key == "medium" and _EB((0, 0), "medium", garrison_key="medium_guard").garrison_key == "medium_guard"
@@ -1388,11 +1390,11 @@ def test_084_prioridad_3_b_mapas_de_campana_menu_bases_escalables_y(game):
     game.machine.transition(GameState.MENU)
     a2 = campaign_act2(game, 0)
     assert a2.scenario.key == "map_1_infiltration" and (a2.map_w, a2.map_h) == (2000, 1500) and a2.CC_POS == Vector2(1000, 1125)
-    assert a2.foundry_core is None and len(a2.enemy_bases) == 1 and a2.enemy_bases[0].difficulty == "easy"
-    assert a2.enemy_bases[0].pos == Vector2(1000, 188) and a2.enemy_bases[0].base_id == "base_1a" and a2.enemy_bases[0].index == 0
+    assert a2.foundry_core is None and a2.enemy_bases == [] and a2.stage_index == 0 and len(a2.stages) == 2   # etapa 1: sin base
+    assert a2.stage_banner().startswith("Etapa 1/2 · Resistir")
     assert a2.wave.total_waves == 9 and a2.wave.endless and a2.wave.break_time == 20 and a2.wave.plan is a2.scenario.plan
     assert a2.game_map.rect.size == (2000, 1500) and a2.world.player is None
-    assert a2.core.pos == Vector2(1000, 1125) and 590 < a2.campaign_time_left() <= 600
+    assert a2.core.pos == Vector2(1000, 1125) and 590 < a2.campaign_time_left() <= 600 and a2.time_limit() == 600
     assert len(a2.deposit_list) == 4 and a2.deposit_list[3].pos == a2.CC_POS + Vector2(460, -430)      # 3 de la base + 1 exterior
     assert a2.map_rect.contains(a2.deposit_list[3].rect) and a2.deposit_list[3] in a2.world.deposits
     step(game, 3)
@@ -1408,16 +1410,33 @@ def test_084_prioridad_3_b_mapas_de_campana_menu_bases_escalables_y(game):
     step(game, 5)
     assert a2.wave.wave == 1 and a2.wave.phase == "wave" and a2.wave.wave_kind == "small"
     assert len(a2.world.enemies) == 1 and next(iter(a2.world.enemies)).pos.y < 400        # nace bajo la base enemiga (arriba)\nstep(game, 400)\nassert next(iter(a2.world.enemies)).pos.y > 700                                        # y marcha hacia el Centro de Control
-    zones_ = a2.scenario.base_zones(a2.enemy_bases)
-    assert len(zones_) == 1 and zones_[0].centerx == 1000
-    # victoria del mapa 1: destruir su única base (sin Fundición)
+    zones_ = a2._base_zones()
+    assert len(zones_) == 1 and zones_[0].centerx == 1000                             # sin base aún: borde norte, sobre el núcleo
+    # etapa 1 del mapa 1: aguantar 4 oleadas; después aparece la base y se pasa a la etapa 2
     assert not a2.check_victory_condition()
     r_ = game.resources
     chassis0 = r_.chassis_found
+    a2.stage_waves = 3
+    step(game, 1)
+    assert a2.stage_index == 0 and r_.campaign_stage == 0
+    a2.stage_waves = 4
+    step(game, 1)
+    assert a2.stage_index == 1 and r_.campaign_stage == 1 and len(a2.enemy_bases) == 1 and a2.dialogue.lines[-1].sender == "AURA"
+    assert a2.enemy_bases[0].pos == Vector2(1000, 188) and a2.enemy_bases[0].base_id == "base_1a" and a2.enemy_bases[0].index == 0
+    assert a2.enemy_bases[0].difficulty == "easy" and a2.enemy_bases[0].on_destroyed == a2._on_enemy_base_destroyed
+    assert a2.wave.respite_pending == U.STAGE_RESPITE or a2.wave.timer >= U.STAGE_RESPITE - 1   # respiro al empezar la etapa
+    assert a2.time_limit() == 600 and game.checkpoints[SubAct.S2_1]["campaign_stage"] == 1      # el reloj del mapa sigue
+    r_.campaign_stage_t = 400.0
+    assert a2.time_limit() == 700                                                      # cada etapa, al menos su tiempo
+    r_.campaign_stage_t = game.checkpoints[SubAct.S2_1]["campaign_stage_t"]
+    assert len(game.checkpoints[SubAct.S2_1]["enemy_bases_state"]) == 1                          # checkpoint de la etapa 2
+    assert r_.chassis_found == chassis0 and not a2.check_victory_condition()
+    game.machine.draw(game.screen)                                                     # "Etapa 2/2" en el HUD
+    # victoria del mapa 1: destruir su única base cierra la última etapa y trae la pieza de AURA
     raze(a2.enemy_bases[0])
-    assert a2.check_victory_condition() and r_.chassis_found == chassis0 + 1 and r_.campaign_rewards == ["AURA_PART_1"]
+    assert a2.check_victory_condition()
     step(game, 2)
-    assert a2.victory
+    assert a2.victory and r_.chassis_found == chassis0 + 1 and r_.campaign_rewards == ["AURA_PART_1"]
     for _ in range(300):
         step(game, 1)
         if game.machine.current_state is GameState.VICTORY:
@@ -1432,18 +1451,18 @@ def test_084_prioridad_3_b_mapas_de_campana_menu_bases_escalables_y(game):
     game.machine.transition(GameState.MENU)
     a2 = campaign_act2(game, 1)
     r_ = game.resources
-    assert a2.scenario.key == "map_2_push" and len(a2.enemy_bases) == 2 and a2.foundry_core is None
-    assert [b_.difficulty for b_ in a2.enemy_bases] == ["medium"] * 2 and [b_.pos for b_ in a2.enemy_bases] == [Vector2(500, 188), Vector2(1500, 188)]
-    assert len({b_.base_id for b_ in a2.enemy_bases}) == 2 and a2.wave.total_waves == 9 and a2.wave.endless
-    assert len(a2.scenario.base_zones(a2.enemy_bases)) == 2
+    assert a2.scenario.key == "map_2_push" and len(a2.enemy_bases) == 1 and a2.foundry_core is None   # etapa 1: solo la del oeste
+    assert [b_.difficulty for b_ in a2.enemy_bases] == ["medium"] and [b_.pos for b_ in a2.enemy_bases] == [Vector2(500, 188)]
+    assert a2.enemy_bases[0].base_id == "base_2a" and a2.wave.total_waves == 9 and a2.wave.endless
+    assert len(a2.scenario.base_zones(a2.enemy_bases)) == 1
     assert all(b_.garrison_key == "medium_guard" and len(b_.sentinels) == 2 for b_ in a2.enemy_bases)   # guarnición reforzada
     assert all(b_.generator.max_hp == 450 and all(t_.max_hp == 450 for t_ in b_.sentinels) for b_ in a2.enemy_bases)
     assert a2.wave.raid_interval == C.ASSAULT_RAID_INTERVAL                            # sin Fundición: sin asalto propio
     n_nodes, m_, c_ = len(r_.op_nodes), r_.metal, r_.cores
     ch0 = r_.chassis_found
     raze(a2.enemy_bases[0])
-    assert r_.chassis_found == ch0 + 1 and r_.campaign_rewards == ["AURA_PART_2"]
-    assert len(a2.scenario.base_zones(a2.enemy_bases)) == 1                           # la base caída ya no genera enemigos
+    assert r_.chassis_found == ch0 and r_.campaign_rewards == ["PLAYER_UPGRADE_1"]     # la pieza de AURA llega al final
+    assert len(a2.scenario.base_zones(a2.enemy_bases)) == 0                           # la base caída ya no genera enemigos
     assert not a2.check_victory_condition()
     # premio a elegir: quedan objetivos, así que la partida se congela con 3 ventajas distintas
     assert a2.boon_offer is not None and len(set(a2.boon_offer["ids"])) == U.BOON_CHOICES
@@ -1513,17 +1532,19 @@ def test_084_prioridad_3_b_mapas_de_campana_menu_bases_escalables_y(game):
     r_.aura_memories = set()
     r_.restore(r_.snapshot())
     assert r_.take_aura_memories() == []
-    m_ = r_.metal - 100                                                               # descontar los premios ya cobrados
     step(game, 2)
     assert not a2.victory
+    assert a2.stage_index == 1 and len(a2.enemy_bases) == 2 and a2.enemy_bases[1].base_id == "base_2b"   # etapa 2: la del este
+    assert a2.enemy_bases[1].index == 1 and len(a2.scenario.base_zones(a2.enemy_bases)) == 1
+    m_ = r_.metal - 100                                                               # descontar los premios ya cobrados
     raze(a2.enemy_bases[1])
     assert a2.boon_offer is None                                                      # la última base no ofrece premio
-    assert r_.campaign_rewards == ["AURA_PART_2", "PLAYER_UPGRADE_1"] and len(r_.op_nodes) == n_nodes
     assert r_.reward_tracker.is_unlocked("PLAYER_UPGRADE_1") and r_.reward_tracker.player_bonus("damage_reduction") == 0.2
     assert r_.metal == m_ + 200 and r_.cores == c_ + 2                                # recompensa de P3.A por cada base
     assert a2.check_victory_condition()
     step(game, 2)
-    assert a2.victory
+    assert a2.victory and r_.chassis_found == ch0 + 1
+    assert r_.campaign_rewards == ["PLAYER_UPGRADE_1", "AURA_PART_2"] and len(r_.op_nodes) == n_nodes
     # un premio repetido se convierte en núcleos
     cores_before = r_.cores
     assert "ya lo tenías" in a2._apply_reward({"type": "PLAYER_UPGRADE", "id": "PLAYER_UPGRADE_1"})
@@ -1535,8 +1556,10 @@ def test_084_prioridad_3_b_mapas_de_campana_menu_bases_escalables_y(game):
     a2 = campaign_act2(game, 2)
     r_ = game.resources
     assert a2.scenario.key == "map_3_siege" and (a2.map_w, a2.map_h) == (2500, 2000) and a2.CC_POS == Vector2(525, 1250) and len(a2.deposit_list) == 5
-    assert len(a2.enemy_bases) == 3 and a2.foundry_core is not None and a2.FOUNDRY_POS == Vector2(2125, 1250)
-    assert [b_.difficulty for b_ in a2.enemy_bases] == ["hard"] * 3 and a2.wave.total_waves == 9 and not a2.wave.endless
+    assert len(a2.enemy_bases) == 2 and a2.foundry_core is not None and a2.FOUNDRY_POS == Vector2(2125, 1250)
+    assert [b_.base_id for b_ in a2.enemy_bases] == ["base_3a", "base_3b"]            # etapa 1: las avanzadas
+    assert a2.foundry_core.sealed and a2.foundry_core.shielded                        # la Fundición, sellada hasta su etapa
+    assert [b_.difficulty for b_ in a2.enemy_bases] == ["hard"] * 2 and a2.wave.total_waves == 9 and not a2.wave.endless
     assert a2.wave.raid_interval == 40.0 and all(b_.garrison_key == "hard" for b_ in a2.enemy_bases)
     _ph, _m0 = a2.wave.phase, r_.metal                                               # +10 chatarra por baja solo en el asalto
     a2.wave.phase = "assault"
@@ -1546,21 +1569,75 @@ def test_084_prioridad_3_b_mapas_de_campana_menu_bases_escalables_y(game):
     a2._on_enemy_death(SimpleNamespace(enemy_type="scout", pos=Vector2(900, 900)))
     assert r_.metal == _m0 + 10 + 2 * C.KILL_METAL
     a2.wave.phase = _ph
+    for t_ in list(a2.foundry_core.perimeter):                                       # sellada: el perímetro cae, el núcleo no
+        t_.take_damage(9999)
+    assert a2.foundry_core.take_damage(99999) is False and a2.foundry_core.alive()
     for b_ in a2.enemy_bases[:2]:
         raze(b_)
-    assert r_.campaign_rewards == ["AURA_PART_3", "PLAYER_UPGRADE_2"]
-    assert "Damage_Attack" not in r_.drone_upgrades
-    raze(a2.enemy_bases[2])
-    assert r_.campaign_rewards[-1] == "DRONE_UPGRADE_ATTACK" and "Damage_Attack" in r_.drone_upgrades
+    assert r_.campaign_rewards == ["PLAYER_UPGRADE_2", "DRONE_UPGRADE_ATTACK"] and "Damage_Attack" in r_.drone_upgrades
+    assert a2.boon_offer is not None                                                  # quedan etapas: premio a elegir
+    a2.take_boon(0)
+    step(game, 1)
+    assert a2.stage_index == 1 and [b_.base_id for b_ in a2.bases_left()] == ["base_3c"] and a2.foundry_core.sealed
+    raze(a2.bases_left()[0])
     assert not a2.bases_left() and not a2.check_victory_condition()                   # falta la Fundición
+    a2.take_boon(0)
     step(game, 2)
-    assert not a2.victory
-    for t_ in list(a2.foundry_core.perimeter):
-        t_.take_damage(9999)
+    assert a2.stage_index == 2 and not a2.foundry_core.sealed and a2.wave.phase == "assault" and not a2.victory
     a2.foundry_core.take_damage(99999)
     assert a2.check_victory_condition()
     step(game, 2)
-    assert a2.victory
+    assert a2.victory and r_.campaign_rewards[-1] == "AURA_PART_3"
+
+    # --- etapas: perder en la etapa 2 repite solo esa etapa, con la base, los drones y las bases enemigas de su inicio
+    game.machine.transition(GameState.MENU)
+    a2 = campaign_act2(game, 1)
+    r_ = game.resources
+    wall_st = create_building("wall", a2.CC_POS + Vector2(140, 20))
+    a2._register(wall_st)
+    clear_stages(game, a2, upto=1)
+    assert a2.stage_index == 1 and r_.campaign_stage == 1
+    ck_ = game.checkpoints[SubAct.S2_1]
+    assert ck_["campaign_stage"] == 1 and len(ck_["enemy_bases_state"]) == 2 and any(e["type"] == "wall" for e in ck_["base_layout"])
+    t_stage = r_.campaign_time
+    r_.campaign_time = a2.time_limit() + 1                                            # se acaba el tiempo de la etapa 2
+    for _ in range(300):
+        step(game, 1)
+        if game.machine.current_state is GameState.RETRY_SUB_ACT:
+            break
+    assert game.machine.current_state is GameState.RETRY_SUB_ACT and "etapa 2" in screens[GameState.RETRY_SUB_ACT].reason
+    press(game, pygame.K_r)
+    dismiss(game)
+    a2 = screens[GameState.ACT_2_SETUP]
+    assert a2.stage_index == 1 and r_.campaign_stage == 1 and abs(r_.campaign_time - t_stage) < 0.1
+    assert [b_.base_id for b_ in a2.enemy_bases] == ["base_2a", "base_2b"] and a2.enemy_bases[0].destroyed
+    assert not a2.enemy_bases[1].destroyed and a2.enemy_bases[1].index == 1
+    assert any(s_.building_type == "wall" for s_ in a2.world.structures) and r_.metal == C.RESCUE_METAL
+    clear_stages(game, a2)
+    assert a2.victory and r_.campaign_rewards[-1] == "AURA_PART_2"
+
+    # --- etapas con VULCANO: la etapa de la Fundición se juega en el 2.2 (pasando por la Base Central)
+    game.machine.transition(GameState.MENU)
+    campaign_menu(game, unlock=2, metal=3000, vulcano_online=True)
+    press(game, pygame.K_DOWN); press(game, pygame.K_DOWN); press(game, pygame.K_RETURN)
+    a2 = screens[GameState.ACT_2_SETUP]
+    dismiss(game)
+    a2.wave.timer = 99999
+    r_ = game.resources
+    clear_stages(game, a2, upto=2)
+    for _ in range(10):
+        if game.machine.current_state is not GameState.BASE_MANAGEMENT:
+            break
+        dismiss(game)
+        press(game, pygame.K_SPACE)
+    assert game.machine.current_state is GameState.ACT_2_ASSAULT, game.machine.current_state
+    dismiss(game)
+    a2 = screens[GameState.ACT_2_ASSAULT]
+    assert a2.assault and a2.stage_index == 2 and r_.campaign_stage == 2 and a2.wave.phase == "assault"
+    assert not a2.foundry_core.sealed and len(a2.enemy_bases) == 3 and not a2.bases_left()
+    assert a2.time_limit() == 1200
+    clear_stages(game, a2)
+    assert a2.victory and r_.campaign_rewards[-1] == "AURA_PART_3"
 
     # --- límite de tiempo: sin destruir las bases, se acaba el tiempo
     game.machine.transition(GameState.MENU)
@@ -1681,7 +1758,10 @@ def test_086_prioridad_4_rewards_system_16_desbloqueos_permanentes_popup(game):
     r_ = game.resources
     assert r_.reward_tracker.get_progress()["total_rewards"] == 0 and a2.reward_popup is None
     ch0 = r_.chassis_found
+    clear_stages(game, a2, upto=1)                                                        # etapa 1 (oleadas): sin premio
+    assert a2.reward_popup is None
     raze(a2.enemy_bases[0])
+    step(game, 1)                                                                         # cierra la última etapa: la pieza
     assert a2.reward_popup is not None and a2.reward_popup["reward"]["name"].startswith(f"Pieza de AURA {ch0 + 1}/6")   # la siguiente pieza
     assert r_.reward_tracker.is_unlocked("AURA_PART_1") and r_.chassis_found == ch0 + 1
     t_pop = a2.reward_popup["timer"]
@@ -1690,7 +1770,6 @@ def test_086_prioridad_4_rewards_system_16_desbloqueos_permanentes_popup(game):
     step(game, 10)
     assert a2.reward_popup["timer"] == t_pop                                              # en pausa no avanza
     a2.paused = False
-    a2.victory = False
     game.machine.draw(game.screen)
     step(game, 60)
     assert 1.9 < a2.reward_popup["timer"] < 2.1, a2.reward_popup["timer"]
@@ -1721,8 +1800,7 @@ def test_086_prioridad_4_rewards_system_16_desbloqueos_permanentes_popup(game):
     assert r_.reward_tracker.is_unlocked("AURA_PART_1")                                   # ...pero el tracker persiste
     a2 = screens[GameState.ACT_2_SETUP]
     dismiss(game)
-    raze(a2.enemy_bases[0])
-    raze(a2.enemy_bases[1])
+    clear_stages(game, a2)
     assert r_.reward_tracker.get_progress() == {"aura_parts": "2/6", "player_upgrades": "1/6", "drone_upgrades": 0, "total_rewards": 3}
     assert a2.res.reward_tracker.player_bonus("damage_reduction") == 0.2
     step(game, 300)
@@ -1735,6 +1813,7 @@ def test_086_prioridad_4_rewards_system_16_desbloqueos_permanentes_popup(game):
     a2 = screens[GameState.ACT_2_SETUP]
     dismiss(game)
     assert game.campaign_run.is_repeat
+    clear_stages(game, a2, upto=1)
     ch1, c1, m1 = r_.chassis_found, r_.cores, r_.metal
     raze(a2.enemy_bases[0])
     assert r_.chassis_found == ch1 and r_.cores == c1 and r_.metal == m1                 # 0/0 en la repetición
@@ -1863,8 +1942,7 @@ def test_088_campaignrun_estado_persistente_entre_mapas_y_efimero_solo(game):
     assert lay_["control_center"] == (cc1.x, cc1.y) and json.dumps(lay_)
     game.resources.aura_drone_lost = True                                      # AURA cae en el mapa 1...
     assert run.aura_drone_lost
-    for b_ in a2.enemy_bases:
-        raze(b_)
+    clear_stages(game, a2)
     step(game, 60 * 4)
     assert game.machine.current_state is GameState.VICTORY
     assert run.completed_maps == {"map_1_infiltration"} and len(run.drone_data) == 3

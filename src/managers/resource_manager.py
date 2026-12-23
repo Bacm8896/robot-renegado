@@ -200,6 +200,8 @@ class CampaignRun:
         self.fog = MapFog(new.w, new.h, U.FOG["cell"])
         if res is not None:
             res.campaign_rewards = []
+            res.campaign_stage = 0                                   # cada mapa empieza por su primera etapa
+            res.campaign_stage_t = 0.0
             res.enemy_bases_state = None
             res.act2_fog = None
             res.base_layout = self.deserialize_layout(self.layout_data, new.cc_pos, new.size)
@@ -462,6 +464,8 @@ class ResourceManager:
         self.enemy_bases_state = None  # bases enemigas con IA del Acto 2 (viajan de 2.1 a 2.2)
         self.act2_fog = None           # niebla de guerra descubierta en el Acto 2
         self.campaign_rewards = []     # ids de los premios obtenidos en el mapa en curso
+        self.campaign_stage = 0        # etapa en curso del mapa de campaña (índice de CAMPAIGN_MAPS[...]["stages"])
+        self.campaign_stage_t = 0.0    # reloj del mapa cuando empezó esa etapa
         self.reward_tracker = RewardTracker()   # desbloqueos permanentes: persisten entre mapas (Prioridad 4)
         self.incursion_level = C.INCURSION_LEVEL_START    # sube con cada extracción con vida
         self.all_structures_unlocked = False   # utilidad (simulación y pruebas): todo el menú de construcción abierto
@@ -562,7 +566,8 @@ class ResourceManager:
     _BASE_FIELDS = ("base_layout", "base_deposits", "base_core_hp", "base_drones", "base_factory_queue",
                     "metal_mark", "chassis_found",
                     "chassis_installed", "incursion_level", "op_nodes", "drone_upgrades", "enemy_bases_state",
-                    "act2_fog", "campaign_map", "campaign_time", "campaign_rewards", "reward_tracker")
+                    "act2_fog", "campaign_map", "campaign_time", "campaign_rewards", "reward_tracker", "campaign_stage",
+                    "campaign_stage_t")
 
     def snapshot(self):
         snap = {"metal": self.metal, "cores": self.cores, "alloy": self.alloy, "energy": self.energy,

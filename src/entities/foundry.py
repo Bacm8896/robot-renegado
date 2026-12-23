@@ -96,11 +96,12 @@ class FoundryCore(HostileStructure):
 
     def __init__(self, pos, perimeter):
         self.perimeter = perimeter                 # grupo de torretas que lo protegen
+        self.sealed = False                        # mapas por etapas: intocable hasta que empieza la etapa de la Fundición
         super().__init__(pos, C.FOUNDRY_HP_CORE, (80, 80))
 
     @property
     def shielded(self):
-        return len(self.perimeter) > 0
+        return self.sealed or len(self.perimeter) > 0
 
     def _render(self, size):
         return art.render_core(size, "hostile")

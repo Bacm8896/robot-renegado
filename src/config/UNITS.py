@@ -703,6 +703,12 @@ WAVE_ALERT_RELIEF = {3: {1: {"skip": ("ariete",)}, 2: {"skip": ("ariete",)}}}
 # Cuando se acaba el calendario, la IA sigue enviando incursiones hasta que caigan las bases o se agote total_duration.
 # Claves añadidas a la especificación: "player_base" (Centro de Control), "outer_deposits" (depósitos de chatarra fuera de la
 # base, como desplazamientos desde el Centro de Control) y, si hay Fundición, "foundry_pos". Mapas ampliados un 25%.
+# Etapas (derivado): "stages" divide el mapa en 2 o 3 etapas sobre el mismo terreno. Cada etapa tiene un objetivo
+# ("waves": aguantar N oleadas; "bases": destruir esas bases, que solo aparecen al empezar su etapa; "foundry": demoler la
+# Fundición, sellada hasta entonces), su tiempo mínimo ("time", s: el mapa dura total_duration, la suma de las etapas,
+# pero una etapa siempre tiene al menos su "time" desde que empieza), un texto de AURA ("intro") y,
+# opcional, un premio al cerrarla ("reward", id de REWARD_DEFINITIONS: la pieza de AURA del mapa va en la última etapa).
+# Entre etapas hay STAGE_RESPITE s sin oleadas; la base y los drones se quedan y perder repite solo la etapa en curso.
 # =============================================================================================================
 CAMPAIGN_MAPS = {
     "map_1_infiltration": {
@@ -722,8 +728,12 @@ CAMPAIGN_MAPS = {
         "wave_big_interval": 3,          # (derivado) la grande llega en la oleada 4 (~1:30), antes de que caiga la base
         "wave_big_sizes": [3, 5, 8],
         "wave_growth": (1, 2),           # (derivado) +enemigos por vuelta: (pequeñas, grandes tras la última)
-        "rewards": [
-            {"type": "AURA_PART", "id": "AURA_PART_1"},
+        "rewards": [],                   # (derivado) la base no da premio: la pieza de AURA llega al cerrar la etapa 2
+        "stages": [
+            {"name": "Resistir", "waves": 4, "time": 300,
+             "intro": "La base enemiga aún no nos ha visto. Aguanta 4 oleadas mientras la localizo."},
+            {"name": "Romper la base", "bases": ["base_1a"], "time": 300, "reward": "AURA_PART_1",
+             "intro": "Base enemiga localizada al norte. Sal a por ella y destrúyela."},
         ],
         "break_time": 20,
         "total_duration": 600,
@@ -748,8 +758,13 @@ CAMPAIGN_MAPS = {
         "wave_big_sizes": [5, 8, 12],
         "wave_growth": (1, 3),           # (derivado) +enemigos por vuelta: (pequeñas, grandes tras la última)
         "rewards": [
-            {"type": "AURA_PART", "id": "AURA_PART_2"},
             {"type": "PLAYER_UPGRADE", "id": "PLAYER_UPGRADE_1"},
+        ],
+        "stages": [
+            {"name": "Flanco oeste", "bases": ["base_2a"], "time": 540,
+             "intro": "Dos bases enemigas. Por ahora solo la del oeste se ha puesto en marcha: destrúyela."},
+            {"name": "Flanco este", "bases": ["base_2b"], "time": 360, "reward": "AURA_PART_2",
+             "intro": "La base del este acaba de despertar. Es la última de este sector."},
         ],
         "break_time": 20,
         "total_duration": 900,
@@ -778,9 +793,16 @@ CAMPAIGN_MAPS = {
         "wave_big_sizes": [8, 12, 15, 20],
         "wave_growth": (2, 4),           # (derivado) +enemigos por vuelta: (pequeñas, grandes tras la última)
         "rewards": [
-            {"type": "AURA_PART", "id": "AURA_PART_3"},
             {"type": "PLAYER_UPGRADE", "id": "PLAYER_UPGRADE_2"},
             {"type": "DRONE_UPGRADE", "id": "DRONE_UPGRADE_ATTACK"},
+        ],
+        "stages": [
+            {"name": "Las avanzadas", "bases": ["base_3a", "base_3b"], "time": 660,
+             "intro": "La Fundición está sellada tras sus avanzadas. Empieza por las dos bases del oeste y del centro."},
+            {"name": "La base del este", "bases": ["base_3c"], "time": 270,
+             "intro": "Queda la base del este, la que alimenta a la Fundición. Rómpela."},
+            {"name": "La Fundición", "foundry": True, "time": 270, "reward": "AURA_PART_3",
+             "intro": "La Fundición ha perdido su escudo. Destruye sus torretas y demuele el núcleo."},
         ],
         "break_time": 20,
         "total_duration": 1200,
@@ -811,10 +833,17 @@ CAMPAIGN_MAPS = {
         "wave_big_sizes": [10, 14, 18, 22],
         "wave_growth": (2, 4),           # (derivado) +enemigos por vuelta: (pequeñas, grandes tras la última)
         "rewards": [
-            {"type": "AURA_PART", "id": "AURA_PART_4"},
             {"type": "PLAYER_UPGRADE", "id": "PLAYER_UPGRADE_3"},
             {"type": "PLAYER_UPGRADE", "id": "PLAYER_UPGRADE_4"},
             {"type": "DRONE_UPGRADE", "id": "DRONE_UPGRADE_BOMBER"},
+        ],
+        "stages": [
+            {"name": "Frente norte", "bases": ["base_4a", "base_4b"], "time": 720,
+             "intro": "Las dos bases del norte abren la pinza. Las de los flancos aún no se han movido."},
+            {"name": "Flanco oeste", "bases": ["base_4c"], "time": 390,
+             "intro": "Se activa la base del oeste: ahora las oleadas llegan también por ese lado."},
+            {"name": "Flanco este", "bases": ["base_4d"], "time": 390, "reward": "AURA_PART_4",
+             "intro": "Última base de la pinza, al este. Ciérrala y el sector es nuestro."},
         ],
         "break_time": 20,
         "total_duration": 1500,
@@ -850,15 +879,35 @@ CAMPAIGN_MAPS = {
         "wave_growth": (2, 4),
         "rewards": [
             {"type": "DRONE_UPGRADE", "id": "DRONE_UPGRADE_RECON"},
-            {"type": "AURA_PART", "id": "AURA_PART_6"},
             {"type": "PLAYER_UPGRADE", "id": "PLAYER_UPGRADE_5"},
             {"type": "PLAYER_UPGRADE", "id": "PLAYER_UPGRADE_6"},
             {"type": "DRONE_UPGRADE", "id": "DRONE_UPGRADE_TROOPER"},
+        ],
+        "stages": [
+            {"name": "La línea norte", "bases": ["base_5a", "base_5b", "base_5c"], "time": 780,
+             "intro": "El Nexo: tres bases al norte protegen la entrada. La Fundición sigue sellada."},
+            {"name": "El sur", "bases": ["base_5d", "base_5e"], "time": 480,
+             "intro": "Las dos bases del sur se han activado. Son las últimas que alimentan a la Fundición."},
+            {"name": "El corazón de FORJA", "foundry": True, "time": 540, "reward": "AURA_PART_6",
+             "intro": "La Fundición ha perdido su escudo. Ahí está FORJA: acabemos con esto."},
         ],
         "break_time": 20,
         "total_duration": 1800,
     },
 }
+
+STAGE_RESPITE = 30.0                     # (derivado) segundos sin oleadas al empezar una etapa nueva
+
+
+def map_stages(cfg):
+    """Etapas de un mapa de campaña ([] en el clásico o si el mapa no las define)."""
+    return list(cfg.get("stages", ())) if cfg else []
+
+
+def map_reward_ids(cfg):
+    """Ids de todos los premios de un mapa: los de sus bases y los de sus etapas."""
+    return [r["id"] for r in cfg.get("rewards", ())] + [st["reward"] for st in map_stages(cfg) if st.get("reward")]
+
 
 # Desbloqueo progresivo de estructuras (derivado): la Base Central solo empieza con Muro, Pilón y Torreta Ligera. El resto se
 # desbloquea al cumplir su requisito: ("incursion", N) = alcanzar el nivel de incursión N (el 2 es completar la incursión

@@ -30,6 +30,7 @@ class Scenario:
             self.break_time = C.BREAK_TIME
             self.total_duration = None
             self.rewards = []
+            self.stages = []
             self.deposit_offsets = list(C.ACT2_DEPOSIT_OFFSETS)
             return
         cfg = self.cfg
@@ -47,12 +48,24 @@ class Scenario:
         self.break_time = cfg["break_time"]
         self.total_duration = cfg["total_duration"]
         self.rewards = list(cfg["rewards"])
+        self.stages = U.map_stages(cfg)                    # etapas del mapa ([] = una sola parte)
         # depósitos de la base y, en los mapas de campaña, los exteriores (incentivan expandir pilones y defensas)
         self.deposit_offsets = list(C.ACT2_DEPOSIT_OFFSETS) + [tuple(o) for o in cfg.get("outer_deposits", ())]
 
     @property
     def size(self):
         return (self.w, self.h)
+
+    def stage_of_base(self, base_id):
+        """Índice de la etapa en la que aparece la base `base_id` (0 si el mapa no tiene etapas o no la nombra)."""
+        for i, st in enumerate(self.stages):
+            if base_id in st.get("bases", ()):
+                return i
+        return 0
+
+    def slot_index(self, base_id):
+        """Posición de la base en enemy_spawn_positions: es el índice de su premio en "rewards"."""
+        return next((i for i, (_, bid) in enumerate(self.base_slots) if bid == base_id), None)
 
     @property
     def has_foundry(self):
