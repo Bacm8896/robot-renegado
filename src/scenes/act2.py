@@ -39,6 +39,7 @@ from src.mechanics.scenario import scenario_of
 from src.mechanics.selection import DroneSelectionMixin
 from src.mechanics.upgrades import UpgradeManager
 from src.mechanics.wave import RenegadeFoundry, WaveManager
+from src.ui import surface_cache
 from src.ui.dialogue_box import DialogueBox
 from src.ui.text_fit import clip, wrap_px
 
@@ -642,9 +643,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         if not offer:
             return
         hud = self.game.hud
-        shade = pygame.Surface((C.WINDOW_WIDTH, C.WINDOW_HEIGHT), pygame.SRCALPHA)
-        shade.fill((0, 0, 0, 185))
-        screen.blit(shade, (0, 0))
+        screen.blit(surface_cache.filled((C.WINDOW_WIDTH, C.WINDOW_HEIGHT), (0, 0, 0, 185)), (0, 0))
         cx, cy = C.WINDOW_WIDTH // 2, C.WINDOW_HEIGHT // 2
         ids = offer["ids"]
         w_, h_, gap = 300, 190, 20
@@ -754,13 +753,17 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
             return
         t_left, hud = pop["timer"], self.game.hud
         alpha = int(255 * max(0.0, min(1.0, (REWARD_POPUP_TIME - t_left) / 0.3, t_left / 0.5)))
-        surf = pygame.Surface((440, 104), pygame.SRCALPHA)
-        pygame.draw.rect(surf, (14, 46, 38, 235), surf.get_rect())
-        pygame.draw.rect(surf, (0, 255, 150), surf.get_rect(), 3)
         reward = pop["reward"]
-        hud.text(surf, "¡REWARD DESBLOQUEADO!", (16, 8), "m", (0, 255, 150))
-        hud.text(surf, clip(reward["name"], 44), (16, 40), "m", (200, 255, 200))
-        hud.text(surf, clip(reward["description"], 48), (16, 72), "s", (150, 210, 170), shadow=False)
+
+        def build():                                       # el cartel no cambia mientras se ve: se dibuja una vez
+            surf = pygame.Surface((440, 104), pygame.SRCALPHA)
+            pygame.draw.rect(surf, (14, 46, 38, 235), surf.get_rect())
+            pygame.draw.rect(surf, (0, 255, 150), surf.get_rect(), 3)
+            hud.text(surf, "¡REWARD DESBLOQUEADO!", (16, 8), "m", (0, 255, 150))
+            hud.text(surf, clip(reward["name"], 44), (16, 40), "m", (200, 255, 200))
+            hud.text(surf, clip(reward["description"], 48), (16, 72), "s", (150, 210, 170), shadow=False)
+            return surf
+        surf = surface_cache.cached(("reward_popup", reward["name"], reward["description"]), build)
         surf.set_alpha(alpha)
         screen.blit(surf, (C.WINDOW_WIDTH // 2 - 220, 96))
 

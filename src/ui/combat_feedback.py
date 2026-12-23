@@ -7,6 +7,7 @@ import math
 import pygame
 
 import config as C
+from src.ui import surface_cache
 
 GHOST_DRAIN = 0.55           # fracción de barra que la estela blanca recupera por segundo
 LOW_HP = 0.25                # bajo este umbral las barras parpadean en rojo
@@ -97,10 +98,14 @@ class WaveBanner:
         title, color, sub_kind = self._style
         a = max(0.0, min(1.0, age / 0.25, (self.SHOW - age) / 0.5))
         y = round(C.WINDOW_HEIGHT * 0.30) + round((1 - min(1.0, age / 0.25)) * -14)
-        strip = pygame.Surface((C.WINDOW_WIDTH, 96), pygame.SRCALPHA)
-        strip.fill((6, 8, 14, int(165 * a)))
-        pygame.draw.line(strip, (*color, int(230 * a)), (0, 1), (C.WINDOW_WIDTH, 1), 2)
-        pygame.draw.line(strip, (*color, int(230 * a)), (0, 94), (C.WINDOW_WIDTH, 94), 2)
+        def build_strip():
+            strip = pygame.Surface((C.WINDOW_WIDTH, 96), pygame.SRCALPHA)
+            strip.fill((6, 8, 14, int(165 * a)))
+            pygame.draw.line(strip, (*color, int(230 * a)), (0, 1), (C.WINDOW_WIDTH, 1), 2)
+            pygame.draw.line(strip, (*color, int(230 * a)), (0, 94), (C.WINDOW_WIDTH, 94), 2)
+            return strip
+        # opaca (casi todo el tiempo que se ve) sale de la caché; solo al aparecer y al desvanecerse se crea cada fotograma
+        strip = (surface_cache.cached(("wave_strip", tuple(color)), build_strip) if a >= 1.0 else build_strip())
         surface.blit(strip, (0, y - 48))
         img = hud._render("xl", title, color).copy()
         img.set_alpha(int(255 * a))
@@ -187,9 +192,15 @@ class AlertToasts:
             label = text if n == 1 else f"{text} ×{n}"
             a = max(0.0, min(1.0, (self.TTL - (now - t0)) / 0.6))
             img = hud._render("m", label, color)
-            pill = pygame.Surface((img.get_width() + 24, img.get_height() + 8), pygame.SRCALPHA)
-            pill.fill((8, 8, 14, int(190 * a)))
-            pygame.draw.rect(pill, (*color, int(230 * a)), pill.get_rect(), 1)
+            size = (img.get_width() + 24, img.get_height() + 8)
+
+            def build_pill(size=size, color=color, a=a):
+                pill = pygame.Surface(size, pygame.SRCALPHA)
+                pill.fill((8, 8, 14, int(190 * a)))
+                pygame.draw.rect(pill, (*color, int(230 * a)), pill.get_rect(), 1)
+                return pill
+            # opaca sale de la caché (por tamaño y color); al desvanecerse se crea en cada fotograma, como antes
+            pill = surface_cache.cached(("alert_pill", size, tuple(color)), build_pill) if a >= 1.0 else build_pill()
             surface.blit(pill, pill.get_rect(center=(x, y)))
             faded = img.copy()
             faded.set_alpha(int(255 * a))
