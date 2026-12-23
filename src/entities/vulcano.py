@@ -13,7 +13,6 @@ from src.ui import structure_art as art
 
 
 class Vulcano(GameSprite):
-    cost_mult = 1.0                         # pieza 4/6 del chasis de AURA: chatarra por HP reparado x0,70 (aura_chassis)
     layer = 5
     casts_shadow = True
     shadow_lift = 3                         # meca sobre orugas: la sombra pegada al suelo

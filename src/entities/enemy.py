@@ -67,9 +67,6 @@ def _build_image(enemy_type, color):
     return _image_cache[enemy_type]
 
 
-SCRAP_MULT = {"value": 1.0}      # rama de Mando, Reciclaje de Campo: x1,25 a la chatarra que sueltan (command_tree)
-
-
 def roll_drop(enemy_type, rng=random, scrap_mult=1.0):
     """Chatarra que suelta un enemigo al morir (0 si no suelta): probabilidad y rango según UNITS.ENEMY_DROPS. `scrap_mult`:
     el Reciclaje de Campo de la rama de Mando (world.mods.scrap_mult, x1,25 redondeado)."""

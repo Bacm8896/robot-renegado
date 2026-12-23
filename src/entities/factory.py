@@ -15,10 +15,6 @@ from src.mechanics import modifiers
 from src.ui import structure_art as art
 
 
-AURA_BOOST = {"speed": 0.0}      # pieza 5/6 del chasis de AURA: +% de velocidad de los drones de Fábrica (aura_chassis)
-# Rama de Mando (command_tree): Línea de Montaje (x0,75 a fabricar y desplegar) y Hangar Ampliado (+2 drones por Fábrica)
-COMMAND = {"time_mult": 1.0, "extra_drones": 0}
-
 
 def drones_per_factory(mods=None):
     """Drones vivos que sostiene cada Fábrica operativa: 8, o 10 con el Hangar Ampliado."""
