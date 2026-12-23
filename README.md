@@ -88,7 +88,7 @@ Los controles cambian según el modo de juego.
 ## Estructura
 
 ```
-main.py                 bucle principal
+main.py                 punto de entrada y registro de estados
 config.py               constantes globales
 src/
   config/UNITS.py       fuente única de stats y balance

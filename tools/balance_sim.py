@@ -19,6 +19,7 @@ import pygame
 from pygame.math import Vector2
 
 import main
+from src.config import UNITS as U
 from src.managers.state_machine import GameState
 
 
@@ -127,7 +128,7 @@ def play(profile, threat, seed, max_seconds=420):
         cores_before = res.cores
         fac = a2.factory
         while orders and fac is not None and fac.built and len(fac.production_queue) < fac.stats["production_queue_size"]:
-            spec = main.U.DRONE_TYPES[orders[0]]           # el presupuesto de los drones se aparta al planificar
+            spec = U.DRONE_TYPES[orders[0]]                # el presupuesto de los drones se aparta al planificar
             res.add_metal(spec["cost"]); res.add_cores(spec["cores"])
             spent += spec["cost"]; cores_spent += spec["cores"]
             if not a2.queue_drone(orders.pop(0)):
