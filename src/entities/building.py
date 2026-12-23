@@ -71,10 +71,6 @@ class Building(GameSprite):
     # solo funcionan dentro del radio de un nodo energizado (el muro lo necesita únicamente al electrificarse)
     REQUIRES_POWER = TURRETS + ("extractor", "foco", "fabrica", "compuerta")
     repairable = True
-    damage_boost = 0.0                            # premio «Munición incendiaria»: +% de daño de las torretas (solo el mapa)
-    aura_boost = 0.0                              # pieza 2/6 del chasis de AURA: +% de daño de las torretas (aura_chassis)
-    command_boost = 0.0                           # rama de Mando, Artillería Pesada: +% de daño de las torretas (command_tree)
-    energy_mult = 1.0                             # rama de Mando, Red Eficiente: consumo de las torretas (command_tree)
     _destroyed = False                            # True tras kill(): ya no recibe daño ni vuelve a avisar
     art_style = None                              # "reactor": núcleo rediseñado del 1.3 (solo cambia el dibujo)
 

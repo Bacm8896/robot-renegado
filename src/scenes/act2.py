@@ -13,7 +13,7 @@ from src.config import UNITS as U
 from src.core.audio_manager import audio
 from src.entities import WorldRefs
 from src.entities.ai_ally import AIAlly
-from src.entities.building import BUILD_MENU, Building, create_building
+from src.entities.building import BUILD_MENU, create_building
 from src.entities.core_item import CoreItem
 from src.entities.drones import AuraDrone
 from src.entities.enemy import Enemy, roll_core_drop, roll_drop
@@ -164,7 +164,6 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         self.boon_offer = None         # premio a elegir tras destruir una base: {"ids": [...], "timer": s}
         self.boon_energy = 0           # energía extra del premio «Red sobrecargada»
         self.boon_rects = []
-        Building.damage_boost = 0.0    # las ventajas del mapa anterior no viajan
         self.aura_warned = set()       # pieza 1/6: oleadas que AURA ya anunció
         self.forja_said = set()        # frases únicas de FORJA ya dichas en este mapa
         self.forja_cd = 0.0            # enfriamiento de la burla por carroñeros
@@ -1143,7 +1142,6 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         return lines
 
     def _finish(self):
-        Building.damage_boost = 0.0                        # las ventajas del premio duran solo este mapa
         if not self.scenario.classic:                      # CampaignRun: una victoria registra el mapa y guarda base y drones
             self.res.campaign_run.on_map_complete(self.victory, self, self.res)
         if self.victory:

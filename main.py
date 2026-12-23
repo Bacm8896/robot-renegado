@@ -10,7 +10,6 @@ import sys
 import pygame
 
 import config as C
-from src.entities.building import Building
 from src.managers.resource_manager import ResourceManager
 from src.managers.state_machine import FIRST_STATE_OF, GameState, StateMachine, SubAct
 from src.mechanics import save_manager as saves
@@ -75,7 +74,6 @@ class Game:
         self.machine.start()
 
     def new_campaign(self):
-        Building.damage_boost = 0.0                        # ningún premio de mapa sobrevive a una campaña nueva
         self.resources.reset()
         self.hints.reset()
         self.report = []
