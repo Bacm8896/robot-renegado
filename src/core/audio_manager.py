@@ -22,9 +22,10 @@ import time
 import pygame
 
 import config as C
+from src.core import paths
 
 RATE = 22050
-ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "assets", "audio")
+ROOT = str(paths.assets_dir("audio"))           # en el ejecutable de PyInstaller, dentro de sys._MEIPASS
 SFX_DIR, MUSIC_DIR = os.path.join(ROOT, "sfx"), os.path.join(ROOT, "music")
 CH_FIRE, CH_UI, CH_IMPACT, CH_MUSIC = 0, 1, 2, 3
 RESERVED = 4

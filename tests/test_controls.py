@@ -166,3 +166,25 @@ def test_120_restaurar_la_base_no_cambia_la_lista_guardada(game):
     restore_base(a2, game.resources)
     assert game.resources.base_layout == before                       # la lista no se tocó al iterarla
     assert sum(isinstance(b, PowerPylon) for b in a2.world.structures) == pylons + 1   # pero se construyó como Pilón
+
+
+def test_121_rutas_del_ejecutable_y_rr_save_dir_manda(monkeypatch, tmp_path):
+    """Desde el código: assets/ y saves/ del proyecto. En PyInstaller: assets/ de sys._MEIPASS y perfiles junto al .exe
+    (si hay saves/) o en APPDATA. RR_SAVE_DIR manda siempre"""
+    import sys
+    from src.core import paths
+    monkeypatch.delenv("RR_SAVE_DIR", raising=False)
+    assert paths.save_dir() == str(paths.PROJECT_ROOT / "saves")
+    assert paths.assets_dir("images") == paths.PROJECT_ROOT / "assets" / "images"
+    exe_dir, meipass = tmp_path / "juego", tmp_path / "_MEI123"
+    exe_dir.mkdir()
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "_MEIPASS", str(meipass), raising=False)
+    monkeypatch.setattr(sys, "executable", str(exe_dir / "RobotRenegado.exe"))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "AppData"))
+    assert paths.assets_dir("audio") == meipass / "assets" / "audio"
+    assert paths.save_dir() == str(tmp_path / "AppData" / "RobotRenegado" / "saves")
+    (exe_dir / "saves").mkdir()                                       # modo portátil: saves/ junto al .exe
+    assert paths.save_dir() == str(exe_dir / "saves")
+    monkeypatch.setenv("RR_SAVE_DIR", str(tmp_path / "pruebas"))
+    assert paths.save_dir() == str(tmp_path / "pruebas")              # la variable manda sobre todo

@@ -26,6 +26,25 @@ Cuanto más concreto, mejor: en qué parte del juego estabas, qué esperabas y q
 
 Para cambios grandes (mecánicas nuevas, reestructurar código) abre antes un *issue* para comentarlo.
 
+### Ejecutable para Windows (PyInstaller)
+
+Desde la carpeta del proyecto, en Windows:
+
+```
+pip install pyinstaller
+pyinstaller --noconfirm --onefile --windowed --name RobotRenegado --add-data "assets;assets" main.py
+```
+
+El juego queda en `dist\RobotRenegado.exe` (las carpetas `build/` y `dist/` y el `.spec` no se suben al repositorio).
+Las rutas las resuelve `src/core/paths.py`:
+
+- `assets/` se lee de dentro del ejecutable (`sys._MEIPASS`).
+- Los perfiles se guardan en `%APPDATA%\RobotRenegado\saves`. Si junto al `.exe` hay una carpeta `saves`, se usa esa
+  (modo portátil, por ejemplo en un USB).
+- La variable `RR_SAVE_DIR` manda sobre todo lo anterior, también en el ejecutable.
+
+`ruff check .` revisa errores reales (reglas F y B, configuradas en `pyproject.toml`); el CI también lo corre.
+
 **Reglas del código:**
 - Los stats y el balance viven solo en `src/config/UNITS.py`: no pongas números sueltos en las clases.
 - Los efectos de la partida en curso (premios, piezas de AURA, rama de Mando) viven en `world.mods` (`src/mechanics/modifiers.py`): no los guardes en atributos de clase ni en variables de módulo.
