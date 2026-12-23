@@ -45,7 +45,7 @@ class OperatorTreeUI:
         panel = pygame.Rect(40, 118, C.WINDOW_WIDTH - 80, 400)   # 10 recompensas de los mapas 1-5
         pygame.draw.rect(surface, (6, 12, 18), panel)                       # fondo opaco: se lee sobre cualquier escena
         hud.panel(surface, panel, C.CYAN)
-        hud.text(surface, "ÁRBOL DEL OPERADOR · T cierra", (panel.x + 16, panel.y + 8), "m", C.CYAN)
+        hud.text(surface, "ÁRBOL DEL OPERADOR · T o ESC cierra", (panel.x + 16, panel.y + 8), "m", C.CYAN)
         col_w = (panel.w - 32) // len(self.COLUMNS)
         clip = max(12, (col_w - 30) // 9)                                   # caracteres del efecto que caben en la columna
         for ci, (cat, color) in enumerate(self.COLUMNS):
