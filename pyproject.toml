@@ -1,0 +1,18 @@
+# Configuración mínima de herramientas. El juego no se instala como paquete: se juega con `python main.py`.
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+# Solo reglas de errores reales: F (pyflakes: nombres sin definir, imports sin usar...) y B (bugbear: trampas comunes).
+# Sin reglas de estilo (E/W): el código no se reformatea en masa.
+select = ["F", "B"]
+ignore = [
+    "B905",  # zip() sin strict=: pedirlo cambiaría el comportamiento de bucles que ya funcionan
+    "B007",  # variable de bucle sin usar: solo estilo
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["F841"]                # variables locales que dejan a la vista lo que se comprueba
+"src/map/levels.py" = ["B023"]      # find() del Kruskal usa `parent` del mismo ámbito a propósito: no es un bucle tardío
