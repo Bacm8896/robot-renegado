@@ -321,7 +321,7 @@ class SiegeState(SiteQueueMixin, Act2State):
         """Cada baja da chatarra directa (UNITS.SIEGE["kill_metal"]): no hace falta recogerla, los drones recuperan coste."""
         self.kills += 1
         self.res.add_metal(U.SIEGE["kill_metal"])
-        value = roll_drop(enemy.enemy_type)
+        value = roll_drop(enemy.enemy_type, scrap_mult=self.world.mods.scrap_mult)
         if value:
             self._drop_scrap(enemy.pos, value)
 

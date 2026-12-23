@@ -347,10 +347,10 @@ def test_054_rama_de_mando_del_arbol_fabrica_chatarra_energia_y_final_a(game):
     fab_ = _factory_mod.Factory((0, 0), _wm.mods)
     assert fab_.build_total == 15.0 and fab_.build_left == 15.0 and fab_.production_total == 7.5
     _r1, _r2 = _rnd_cmd.Random(5), _rnd_cmd.Random(5)
-    _cmd.apply(rmc, commander=False)
-    base_drops = [_enemy_mod.roll_drop("tank", _r1) for _ in range(40)]
-    _cmd.apply(rmc)
-    more_drops = [_enemy_mod.roll_drop("tank", _r2) for _ in range(40)]
+    _cmd.apply(rmc, commander=False, mods=_wm.mods)
+    base_drops = [_enemy_mod.roll_drop("tank", _r1, _wm.mods.scrap_mult) for _ in range(40)]
+    _cmd.apply(rmc, mods=_wm.mods)
+    more_drops = [_enemy_mod.roll_drop("tank", _r2, _wm.mods.scrap_mult) for _ in range(40)]
     assert [int(v_ * 1.25 + 0.5) for v_ in base_drops] == more_drops and sum(more_drops) > sum(base_drops)
     rmc.op_nodes.discard("artilleria_pesada"); rmc.op_nodes.add("hangar_ampliado")
     _cmd.apply(rmc, mods=_wm.mods)
