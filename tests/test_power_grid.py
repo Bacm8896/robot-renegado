@@ -372,3 +372,55 @@ def test_096_infraestructura_y_red_catalogo_purga_del_plasma_y_foco(game):
     bal_e = next(iter(w.towers))
     assert bal_e.linked_foco() is None and bal_e.effective_range() == bal_e.range           # sin Foco operativo, sin bonus
     game.machine.transition(GameState.MENU)
+
+
+def test_106_red_eficiente_el_menu_de_rutas_pide_la_energia_real(game):
+    """Menú de rutas con la Red Eficiente: muestra y exige el aumento real de consumo (Tesla +12, no +15)"""
+    a2 = new_act2(game, metal=3000, before=lambda r_: r_.op_nodes.update({"linea_montaje", "reciclaje_campo",
+                                                                          "red_eficiente"}))
+    assert a2.world.mods.turret_energy_mult == 0.80
+    assert build(a2, "pylon", (520, 600)) and build(a2, "balista", (600, 660)) and build(a2, "tower", (440, 660))
+    a2.grid.update()
+    step(game, 2)
+    ba = next(b for b in a2.world.towers if b.building_type == "balista")
+    tw = next(b for b in a2.world.towers if b.building_type == "tower")
+    assert (ba.energy_draw(), ba.route_energy_delta("B"), ba.route_energy_delta("A")) == (10, 12, 0)   # 10 -> 22
+    assert (tw.energy_draw(), tw.route_energy_delta("B")) == (4, 2)                                    # 4 -> 6
+    tesla = next(o for o in a2._menu_options(ba) if o["action"] == ("route", "B"))
+    assert tesla["energy"] == 12
+    a2.energy_free = lambda: 12                                          # justo lo que pide de verdad: cabe
+    assert next(o for o in a2._menu_options(ba) if o["action"] == ("route", "B"))["enabled"]
+    a2.open_menu(ba)
+    idx = next(i for i, o in enumerate(a2.menu.options) if o["action"] == ("route", "B"))
+    a2.energy_free = lambda: 11                                          # uno menos: no cabe
+    assert not a2.menu_choose(idx) and ba.route is None
+    a2.energy_free = lambda: 12
+    assert a2.menu_choose(idx) and ba.route == "B" and ba.energy_draw() == 22
+    del a2.energy_free
+    # sin la Red Eficiente, los +15 de siempre
+    a2.world.mods.turret_energy_mult = 1.0
+    ba2 = Building("balista", (0, 0))
+    ba2.world = a2.world
+    assert ba2.route_energy_delta("B") == U.TURRET_ROUTES["balista"]["B"]["energy_extra"] == 15
+    game.machine.transition(GameState.MENU)
+
+
+def test_107_los_textos_del_acto_2_citan_las_teclas_reales_del_menu_de_construccion():
+    """Los diálogos que citan una tecla del menú de construcción (pilones, Fábrica...) usan la de BUILD_MENU"""
+    import ast
+    import pathlib
+    import re
+    keys = {btype: str(i + 1) for i, (_, btype) in enumerate(_BMi)}
+    words = {"pilones": "pylon", "pilón": "pylon", "drones": "fabrica", "muros": "wall", "torretas": "tower",
+             "balistas": "balista", "extractores": "extractor", "focos": "foco", "compuertas": "compuerta"}
+    cited = 0
+    for name in ("act2.py", "base_management.py", "siege_scene.py"):
+        src = pathlib.Path("src/scenes", name).read_text(encoding="utf-8")
+        for node in ast.walk(ast.parse(src)):
+            if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+                continue
+            for word, key in re.findall(r"(\w+) \((?:tecla )?([1-8])\)", node.value):
+                assert word.lower() in words, f"{name}: «{word} ({key})» no está en la lista de la prueba"
+                assert keys[words[word.lower()]] == key, f"{name}: «{word} ({key})», la tecla es {keys[words[word.lower()]]}"
+                cited += 1
+    assert cited >= 2

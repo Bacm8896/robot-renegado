@@ -176,7 +176,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         intro = [("AURA", f"Asalto a la Fundición, {self.res.player_name}: lidera al escuadrón, destruye sus torretas y "
                           "demuele el núcleo.")
                  if self.assault else
-                 ("AURA", "Núcleo en línea. Extiende pilones (3) desde la base: torretas y extractores los necesitan.")]
+                 ("AURA", "Núcleo en línea. Extiende pilones (4) desde la base: torretas y extractores los necesitan.")]
         if self.vulcano is not None:
             intro.append(("VULCANO", "Repararé las estructuras que caigan por debajo del 50%, a cambio de metal."))
         if retried:                                        # al reintentar no se repite la historia: solo un aviso
