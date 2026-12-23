@@ -44,7 +44,8 @@ class CampaignMenuState(State):
                 "completed": key in run.completed_maps,
                 "key": key,
                 "name": cfg["name"] if cfg else "Asalto a la Fundición (clásico)",
-                "description": cfg["description"] if cfg else "El Acto 2 de siempre: 5 oleadas, bases según el Nivel de Alerta y la Fundición",
+                "description": (cfg["description"] + (f"  ·  {len(cfg['stages'])} etapas" if cfg.get("stages") else ""))
+                if cfg else "El Acto 2 de siempre: 5 oleadas, bases según el Nivel de Alerta y la Fundición",
                 "difficulty": cfg["difficulty"] if cfg else None,
                 "label": (cfg.get("label") if cfg else None) or DIFF_LABELS[cfg["difficulty"] if cfg else None],
                 "rect": pygame.Rect(100, 118 + i * self.ROW_STEP, 1080, self.ROW_H),

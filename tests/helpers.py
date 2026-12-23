@@ -216,6 +216,25 @@ def raze(base):
     return base.core.take_damage(99999)
 
 
+def clear_stages(game, a2, upto=None):
+    """Cumple las etapas de un mapa de campaña (oleadas contadas, bases arrasadas y Fundición demolida) hasta la etapa
+    `upto` (por defecto, todas: victoria). Toma el primer premio a elegir que se ofrezca."""
+    for _ in range(12):
+        if a2.victory or (upto is not None and a2.stage_index >= upto):
+            return
+        st = a2.stage
+        a2.stage_waves = st.get("waves", 0)
+        for b_ in a2.bases_left():
+            raze(b_)
+        if st.get("foundry") and a2.foundry_core is not None and a2.foundry_core.alive():
+            for t_ in list(a2.foundry_core.perimeter):
+                t_.take_damage(9999)
+            a2.foundry_core.take_damage(99999)
+        if a2.boon_offer is not None:
+            a2.take_boon(0)
+        step(game, 1)
+
+
 SAVE_TMP = os.environ["RR_SAVE_DIR"]                 # carpeta temporal de los perfiles (la crea conftest.py)
 CM = U.CAMPAIGN_MAPS
 
