@@ -94,7 +94,7 @@ class SiteQueueMixin:
         """La obra llegó al 100%: la estructura real, con toda su vida."""
         pos, deposit = Vector2(site.pos), site.deposit
         self._remove_site(site)
-        b = create_building(site.btype, pos, deposit=deposit)
+        b = create_building(site.btype, pos, self.world.mods, deposit=deposit)
         if hasattr(b, "build_left"):                                # la Fábrica ya la ensambló VULCANO: operativa al instante
             b.build_left = 0.0
         self._register(b)

@@ -344,7 +344,7 @@ def test_054_rama_de_mando_del_arbol_fabrica_chatarra_energia_y_final_a(game):
     _cmd.apply(rmc, mods=_wm.mods)
     assert (tw_.energy_cost, tw_.energy_draw(), ba_.energy_cost, ba_.energy_draw()) == (5, 4, 12, 10)   # el coste base no cambia
     assert _Bld("pylon", (0, 0)).energy_draw() == 1                       # solo las torretas
-    fab_ = _factory_mod.Factory((0, 0))
+    fab_ = _factory_mod.Factory((0, 0), _wm.mods)
     assert fab_.build_total == 15.0 and fab_.build_left == 15.0 and fab_.production_total == 7.5
     _r1, _r2 = _rnd_cmd.Random(5), _rnd_cmd.Random(5)
     _cmd.apply(rmc, commander=False)
@@ -353,14 +353,14 @@ def test_054_rama_de_mando_del_arbol_fabrica_chatarra_energia_y_final_a(game):
     more_drops = [_enemy_mod.roll_drop("tank", _r2) for _ in range(40)]
     assert [int(v_ * 1.25 + 0.5) for v_ in base_drops] == more_drops and sum(more_drops) > sum(base_drops)
     rmc.op_nodes.discard("artilleria_pesada"); rmc.op_nodes.add("hangar_ampliado")
-    _cmd.apply(rmc)
-    assert _factory_mod.drones_per_factory() == 10 and _Bld.command_boost == 0.0
+    _cmd.apply(rmc, mods=_wm.mods)
+    assert _factory_mod.drones_per_factory(_wm.mods) == 10 and _Bld.command_boost == 0.0
     assert _CR_migrate(["linea_montaje", "reciclaje_campo", "red_eficiente", "hangar_ampliado", "artilleria_pesada"]) == (
         {"linea_montaje", "reciclaje_campo", "red_eficiente", "hangar_ampliado"}, 7)
     # en un mapa (modo Comandante) los efectos están puestos; en el Acto 1 vuelven a su valor base
     a2 = new_act2(game, metal=2000, before=lambda r_: r_.op_nodes.update({"linea_montaje", "reciclaje_campo", "red_eficiente",
                                                                            "hangar_ampliado"}))
-    assert _factory_mod.COMMAND["time_mult"] == 0.75 and _Bld.energy_mult == 0.80 and _factory_mod.drones_per_factory() == 10
+    assert _factory_mod.COMMAND["time_mult"] == 0.75 and _Bld.energy_mult == 0.80 and _factory_mod.drones_per_factory(a2.world.mods) == 10
     assert build(a2, "pylon", (520, 600)) and build(a2, "tower", (600, 660))
     a2.grid.update()
     step(game, 2)

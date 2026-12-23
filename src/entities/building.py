@@ -595,8 +595,9 @@ class Compuerta(Building):
         art.draw_gate_lights(surface, screen_rect, self.is_open, art.now())
 
 
-def create_building(building_type, pos, **kwargs):
-    """Fábrica: los tipos con lógica propia viven en power.py y resource_node.py."""
+def create_building(building_type, pos, mods=None, **kwargs):
+    """Fábrica: los tipos con lógica propia viven en power.py y resource_node.py. `mods`: los modificadores de la escena
+    que la construye (la Fábrica toma de ahí su tiempo de despliegue)."""
     if building_type == "pylon":
         from src.entities.power import PowerPylon
         return PowerPylon(pos)
@@ -605,7 +606,7 @@ def create_building(building_type, pos, **kwargs):
         return Extractor(pos, kwargs["deposit"])
     if building_type == "fabrica":
         from src.entities.factory import Factory
-        return Factory(pos)
+        return Factory(pos, mods)
     if building_type == "compuerta":
         return Compuerta(pos)
     return Building(building_type, pos)
