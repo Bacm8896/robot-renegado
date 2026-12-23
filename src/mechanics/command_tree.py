@@ -15,8 +15,9 @@ def owns(res, node):
     return res is not None and node in getattr(res, "op_nodes", ())
 
 
-def apply(res, commander=True):
-    """Ajusta las pasivas de la rama de Mando a los nodos comprados de `res` (commander=False: todo a su valor base)."""
+def apply(res, commander=True, mods=None):
+    """Ajusta las pasivas de la rama de Mando a los nodos comprados de `res` (commander=False: todo a su valor base).
+    `mods`: los modificadores de la escena (world.mods) donde quedan escritas."""
     from src.entities.building import Building
     from src.entities import enemy, factory
     X = U.COMMAND_EFFECTS
@@ -26,3 +27,9 @@ def apply(res, commander=True):
     Building.energy_mult = X["turret_energy_mult"] if on("red_eficiente") else 1.0
     factory.COMMAND["extra_drones"] = X["hangar_drones"] if on("hangar_ampliado") else 0
     Building.command_boost = X["turret_damage"] if on("artilleria_pesada") else 0.0
+    if mods is not None:
+        mods.factory_time_mult = X["factory_time_mult"] if on("linea_montaje") else 1.0
+        mods.scrap_mult = X["scrap_mult"] if on("reciclaje_campo") else 1.0
+        mods.turret_energy_mult = X["turret_energy_mult"] if on("red_eficiente") else 1.0
+        mods.extra_drones = X["hangar_drones"] if on("hangar_ampliado") else 0
+        mods.command_turret_damage = X["turret_damage"] if on("artilleria_pesada") else 0.0

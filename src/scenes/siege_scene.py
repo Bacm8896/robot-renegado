@@ -31,6 +31,7 @@ from src.mechanics import aura_chassis, combat
 from src.mechanics.commander import Absent, NoOperator, Voice
 from src.mechanics.construction_sites import SiteQueueMixin
 from src.mechanics.fog import MapFog
+from src.mechanics.modifiers import Modifiers
 from src.mechanics.pathing import FlowField
 from src.mechanics.threat_clock import ROMAN, SpawnQueue, ThreatClock
 from src.mechanics.wave import RenegadeFoundry
@@ -55,7 +56,8 @@ class SiegeState(SiteQueueMixin, Act2State):
         g = self.game
         self.retried = g.begin_sub_act(SubAct.S3_0) or retry
         self.res = res = g.resources
-        aura_chassis.apply(res)                                 # habilidades de las piezas de AURA instaladas
+        mods = Modifiers()
+        aura_chassis.apply(res, mods=mods)                      # habilidades de las piezas de AURA instaladas
         res.siege_active = True
         self.level = L = build_siege_level(random.randrange(10 ** 6))
         self.map_w, self.map_h = L.size
@@ -71,7 +73,7 @@ class SiegeState(SiteQueueMixin, Act2State):
         ScavengerDrone.arena = self.map_rect
         self.camera = Camera(C.WINDOW_WIDTH, C.WINDOW_HEIGHT)
         self.all_sprites = pygame.sprite.Group()
-        self.world = w = WorldRefs(all_sprites=self.all_sprites, bounds=self.map_rect, level=L)     # los drones terrestres rutean con él
+        self.world = w = WorldRefs(all_sprites=self.all_sprites, bounds=self.map_rect, level=L, mods=mods)     # los drones terrestres rutean con él
         self._init_construction()
         self.build_menu = BUILD_MENU
         self.dialogue = DialogueBox()

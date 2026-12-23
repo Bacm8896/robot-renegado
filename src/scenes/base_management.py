@@ -28,6 +28,7 @@ from src.mechanics.bunker import OP4_REQUIRED
 from src.mechanics.construction import ConstructionMixin
 from src.mechanics.commander import NoOperator, Voice
 from src.mechanics.construction_sites import SiteQueueMixin
+from src.mechanics.modifiers import Modifiers
 from src.mechanics.pathing import FlowField
 from src.mechanics.scenario import scenario_of
 from src.mechanics.vulcan_advisor import VulcanAdvisor
@@ -50,7 +51,8 @@ class BaseManagementState(SiteQueueMixin, DroneSelectionMixin, ConstructionMixin
     def enter(self, next_state=GameState.ACT_2_BASE):
         self.next_state = next_state
         self.res = self.game.resources
-        aura_chassis.apply(self.res)                        # habilidades de las piezas de AURA instaladas
+        mods = Modifiers()
+        aura_chassis.apply(self.res, mods=mods)             # habilidades de las piezas de AURA instaladas
         self.game.autosave("BASE_MANAGEMENT", next_state=next_state.name)      # autoguardado al volver a la Base Central
         sc = scenario_of(self.res)                         # mismo mapa que el Acto 2 (clásico o de campaña)
         self.CC_POS, self.map_w, self.map_h = Vector2(sc.cc_pos), sc.w, sc.h
@@ -66,7 +68,7 @@ class BaseManagementState(SiteQueueMixin, DroneSelectionMixin, ConstructionMixin
         self.siege_prompt = False                           # confirmación del despliegue del asedio
         self.siege_buttons = {}
         self.all_sprites = pygame.sprite.Group()
-        self.world = WorldRefs(all_sprites=self.all_sprites, bounds=self.map_rect)
+        self.world = WorldRefs(all_sprites=self.all_sprites, bounds=self.map_rect, mods=mods)
         w = self.world
         self._init_construction()
         self.build_menu = BUILD_MENU
@@ -284,7 +286,7 @@ class BaseManagementState(SiteQueueMixin, DroneSelectionMixin, ConstructionMixin
             return False
         self.notify(f"Componente instalado: chasis de AURA al {r.assembly_pct}% "
                     f"(+{C.CHASSIS_HP_BONUS} de vida del Operador).", 5)
-        aura_chassis.apply(r)                              # la habilidad nueva ya cuenta en esta base
+        aura_chassis.apply(r, mods=self.world.mods)        # la habilidad nueva ya cuenta en esta base
         aura_chassis.refresh_drones(self.world.drones)     # también para los drones que ya están desplegados
         line = self.AURA_INSTALL_LINES.get(r.chassis_installed)
         if line:
