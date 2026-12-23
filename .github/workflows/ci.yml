@@ -13,13 +13,14 @@ jobs:
     env:
       SDL_VIDEODRIVER: dummy
       SDL_AUDIODRIVER: dummy
-      RR_SAVE_DIR: ${{ runner.temp }}/saves              # carpeta temporal: los perfiles de prueba nunca tocan saves/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
+      - name: Carpeta temporal para los perfiles (los de prueba nunca tocan saves/)
+        run: echo "RR_SAVE_DIR=$RUNNER_TEMP/saves" >> "$GITHUB_ENV"
       - name: Instalar dependencias
         run: pip install -r requirements.txt -r requirements-dev.txt
       - name: Balance (verify_balance)
