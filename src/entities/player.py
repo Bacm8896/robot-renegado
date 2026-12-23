@@ -49,7 +49,7 @@ class Player(GameSprite):
         self.since_hit = 99.0             # segundos seguidos sin recibir daño (lo reinicia solo un golpe que entra)
         self.aura_regen = False           # AURA en el traje: +4 HP/s tras 3 s sin daño (lo fija apply_upgrades)
         self.regen_rate = 0.0             # HP/s extra de la mejora de recompensa de regeneración, sobre la de AURA
-        self.regen_delay = C.PLAYER_REGEN_DELAY            # s sin recibir daño antes de regenerar (B3 Nanoregeneración: 1,8)
+        self.regen_delay = C.PLAYER_REGEN_DELAY            # s sin recibir daño antes de regenerar (UNITS.PLAYER)
         self.regen_mult = 1.0                              # multiplicador de la tasa de regeneración (Nanorreparadores: x1,5)
         self.health_blocks = C.PLAYER_HEALTH_BLOCKS        # bloques de vida (Celda Vital I: 4 · Celda Vital II: 5)
         self.vision_bonus = 0             # px extra de visión de la Visión Táctica (reward)
@@ -152,7 +152,7 @@ class Player(GameSprite):
     @property
     def regen_per_second(self):
         """HP/s con que se rellena el bloque dañado: (base del bloque + AURA + reward de regeneración) x multiplicador de
-        la Nanoregeneración."""
+        los Nanorreparadores."""
         return (C.PLAYER_BLOCK_REGEN + (C.PLAYER_REGEN_RATE if self.aura_regen else 0.0) + self.regen_rate) * self.regen_mult
 
     # --- vida segmentada en bloques ---

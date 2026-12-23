@@ -4,6 +4,8 @@ La escena aporta: world, res, vulcano, deposit_list, ConstructionMixin (`_regist
 y `sites` (lista en orden de pedido). Elegir una estructura y hacer clic en el mapa coloca un sitio de obra (sólido: nada se
 construye encima); no se cobra al ordenarlo sino a medida que VULCANO ensambla. Se cancela con clic derecho (reembolsa lo
 gastado)."""
+import logging
+
 import pygame
 from pygame.math import Vector2
 
@@ -57,7 +59,8 @@ class SiteQueueMixin:
         """Aspecto del andamio: la propia estructura, translúcida."""
         try:
             img = create_building(btype, center, deposit=deposit).image.copy()
-        except Exception:                                                  # estructura sin arte propio: caja genérica
+        except (KeyError, ValueError, TypeError, AttributeError, pygame.error) as exc:   # sin arte propio: caja genérica
+            logging.getLogger(__name__).warning("andamio sin imagen para %s: %s", btype, exc)
             img = pygame.Surface(Building.SIZES[btype], pygame.SRCALPHA)
             pygame.draw.rect(img, (120, 200, 255), img.get_rect(), 2)
         img.set_alpha(120)

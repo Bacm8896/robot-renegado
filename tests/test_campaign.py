@@ -2077,3 +2077,16 @@ def test_089_fase_6_blindaje_de_bases_drones_globales_desbloqueo_anti(game):
     assert not validate_structure_position(_NS6(x=10.0, y=10.0), 100, 100)
     log6.removeHandler(handler6)
     game.machine.transition(GameState.MENU)
+
+
+def test_109_premios_nombre_de_la_pieza_de_reserva_en_units_y_rewards_sin_pygame():
+    """El nombre de la pieza de reserva sale de UNITS y el historial de premios no depende de pygame"""
+    import src.mechanics.rewards as _rw
+    from src.scenes.campaign_menu import reward_name as _rname
+    assert _rname("AURA_PART_6") == U.REWARD_MENU_NAMES["AURA_PART_6"] == "Pieza de AURA de reserva"
+    assert _rname("AURA_PART_2") == "Pieza de AURA"
+    assert not hasattr(_rw, "pygame")
+    tr = _rw.RewardTracker()
+    assert tr.add_reward("AURA_PART_1") and tr.add_reward("PLAYER_UPGRADE_1")
+    stamps = [h_["timestamp"] for h_ in tr.reward_history]
+    assert all(isinstance(s_, int) for s_ in stamps) and stamps == sorted(stamps)
