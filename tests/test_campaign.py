@@ -13,7 +13,7 @@ from main import Game
 from src.config import UNITS as _U4, UNITS as _U5, UNITS as _U7, UNITS as U
 from src.core.audio_manager import audio as _au21
 from src.entities import factory as _fac, WorldRefs
-from src.entities.building import Building, Building as _Bld, create_building
+from src.entities.building import Building, create_building
 from src.entities.drones import AuraDrone as _AD21, Bomb as _Bomb5, DRONE_CLASSES as _DC5, DRONE_CLASSES as _DC7, DRONE_CLASSES as _DCa, FactoryDrone, ReconDrone
 from src.entities.enemy import Enemy
 from src.entities.enemy_base import EnemyBase, EnemyBase as _EB, EnemyBase as _EB6, SentinelTower
@@ -22,7 +22,6 @@ from src.entities.factory import drone_stats as _ds, drone_stats as _dstats
 from src.entities.foundry import HostileStructure as _HS5, HostileStructure as _HS6
 from src.entities.plasma_node import PlasmaNode as _PN5
 from src.entities.player import Player
-from src.entities.vulcano import Vulcano as _Vul
 from src.managers.resource_manager import CampaignRun, CampaignRun as _CR, CampaignRun as _CR6, ResourceManager, ResourceManager as _RM2, ResourceManager as _RM4, ResourceManager as _RM5, validate_structure_position
 from src.managers.state_machine import GameState, SubAct
 from src.map import levels
@@ -1031,32 +1030,33 @@ def test_038_op_4_persistente_drones_vivos_en_la_base_central_ariete(game):
     assert _shown["name"].startswith("Pieza de AURA 3/6") and _shown["description"] == U.AURA_PART_INFO[2][1], _shown
     assert a21.reward_display(U.REWARD_DEFINITIONS["PLAYER_UPGRADE_1"], r21) is U.REWARD_DEFINITIONS["PLAYER_UPGRADE_1"]
     _spd0 = _fac.drone_stats("attack")["speed"]
+    _m21 = a21.world.mods
     r21.chassis_installed = 0
-    _ac.apply(r21)
-    assert (_Bld.aura_boost, _Vul.cost_mult, _fac.AURA_BOOST["speed"]) == (0.0, 1.0, 0.0)
+    _ac.apply(r21, mods=_m21)
+    assert (_m21.aura_turret_damage, _m21.repair_cost_mult, _m21.drone_speed) == (0.0, 1.0, 0.0)
     r21.chassis_installed = 5
-    _ac.apply(r21)
-    assert _Bld.aura_boost == 0.10 and _Vul.cost_mult == 0.70 and _fac.drone_stats("attack")["speed"] == round(_spd0 * 1.15)
+    _ac.apply(r21, mods=_m21)
+    assert _m21.aura_turret_damage == 0.10 and _m21.repair_cost_mult == 0.70 and _fac.drone_stats("attack", mods=_m21)["speed"] == round(_spd0 * 1.15)
     # pieza 5/6 instalada con drones ya desplegados: también ellos aceleran (y vuelven a su velocidad si se quita)
     r21.chassis_installed = 4
-    _ac.apply(r21)
-    _dra = _DCa["attack"](Vector2(500, 500), _fac.drone_stats("attack"), home=Vector2(500, 500))
+    _ac.apply(r21, mods=_m21)
+    _dra = _DCa["attack"](Vector2(500, 500), _fac.drone_stats("attack", mods=_m21), home=Vector2(500, 500))
     assert _dra.speed == _spd0
     r21.chassis_installed = 5
-    _ac.apply(r21)
-    _ac.refresh_drones([_dra])
+    _ac.apply(r21, mods=_m21)
+    _ac.refresh_drones([_dra], _m21)
     assert _dra.speed == _dra.stats["speed"] == round(_spd0 * 1.15)
-    _ac.refresh_drones([_dra])
+    _ac.refresh_drones([_dra], _m21)
     assert _dra.speed == round(_spd0 * 1.15)                                  # no se acumula
     r21.chassis_installed = 0
-    _ac.apply(r21)
-    _ac.refresh_drones([_dra])
+    _ac.apply(r21, mods=_m21)
+    _ac.refresh_drones([_dra], _m21)
     assert _dra.speed == _spd0
     r21.chassis_installed = 5                                                 # el resto del bloque sigue con 5/6
-    _ac.apply(r21)
+    _ac.apply(r21, mods=_m21)
     _tw = next((b_ for b_ in a21.world.structures if getattr(b_, "damage", 0)), None)
     if _tw is not None:
-        assert abs(_tw.hit_damage - _tw.damage * (1 + _Bld.damage_boost + 0.10)) < 1e-9
+        assert abs(_tw.hit_damage - _tw.damage * (1 + _m21.reward_turret_damage + 0.10)) < 1e-9
     # 1/6: aviso de la próxima oleada, una sola vez
     a21.aura_warned = set()
     a21.wave.phase, a21.wave.timer = "break", U.AURA_CHASSIS["warn_lead"] - 2
@@ -1068,8 +1068,8 @@ def test_038_op_4_persistente_drones_vivos_en_la_base_central_ariete(game):
     a21.aura_warned = set()
     a21._aura_wave_warning()
     assert not a21.aura_warned                                                # sin la pieza 1, no hay aviso
-    _ac.apply(r21)
-    assert _Bld.aura_boost == 0.0 and _fac.drone_stats("attack")["speed"] == _spd0
+    _ac.apply(r21, mods=_m21)
+    assert _m21.aura_turret_damage == 0.0 and _fac.drone_stats("attack", mods=_m21)["speed"] == _spd0
     # premio de dron que ya habías comprado: se devuelve la aleación
     r21.drone_upgrades.add("Damage_Attack")
     _al0 = r21.alloy
@@ -1468,7 +1468,7 @@ def test_084_prioridad_3_b_mapas_de_campana_menu_bases_escalables_y(game):
     a2.offer_boons(["municion", "botin", "red"])
     game.machine.draw(game.screen)
     game.machine.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=a2.boon_rects[0].center))
-    assert a2.boon_offer is None and Building.damage_boost == 0.25                    # clic en la tarjeta: Munición
+    assert a2.boon_offer is None and a2.world.mods.reward_turret_damage == 0.25     # clic en la tarjeta: Munición
     a2.offer_boons(["escuadron", "botin", "red"])
     m_bn = r_.metal
     assert a2.take_boon(0) == "escuadron" and r_.metal == m_bn + 2 * U.DRONE_TYPES["attack"]["cost"]   # sin Fábrica: su valor

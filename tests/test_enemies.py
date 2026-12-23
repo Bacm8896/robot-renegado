@@ -148,12 +148,12 @@ def test_044_pathing_reactivo_embudos_y_muros_de_nivel():
 
 def test_045_carroneros_chatarra_y_fundicion(game):
     """Carroñeros, chatarra y Fundicion"""
-    ScavengerDrone.arena = pygame.Rect(0, 0, C.ACT2_W, C.ACT2_H)
+    arena_ = pygame.Rect(0, 0, C.ACT2_W, C.ACT2_H)
     scraps = pygame.sprite.Group()
     scrap = ScrapItem((500, 500))
     scraps.add(scrap)
     assert scrap.value == 25
-    dr = ScavengerDrone((500, 560), (500, 500), (2290, 500))
+    dr = ScavengerDrone((500, 560), (500, 500), (2290, 500), arena=arena_)
     drones_grp = pygame.sprite.Group(dr)
     escaped = []
     dr.on_escape = escaped.append
@@ -190,7 +190,7 @@ def test_045_carroneros_chatarra_y_fundicion(game):
     f2.intercept(750)
     assert dict(Wave(1, 1, (0, 0), None, f2.size_factor).get_enemy_spawns()) == {"scout": 4}     # 6 x 0.6
     a2 = new_act2(game)
-    fake = ScavengerDrone((0, 0), (0, 0), (0, 0))
+    fake = ScavengerDrone((0, 0), (0, 0), (0, 0), arena=arena_)
     fake.scrap_value = 75
     a2._on_scavenger_escape(fake)
     assert a2.foundry.enemy_scrap_pool == 0 and a2.foundry.rams_queued == 1 and a2.stolen == 75
@@ -1164,11 +1164,11 @@ def test_094_carronero_chatarra_sabotaje_huida_apagon_de_8_s_y_botin_al(game):
     """Carroñero: chatarra > sabotaje > huida, apagón de 8 s y botín al morir"""
     SPv = U.SCAVENGER
     assert (SPv["hp"], SPv["armor"], SPv["speed"], SPv["sabotage_time"]) == (25, 0, 250, 8.0)
-    _SD.arena = pygame.Rect(0, 0, 2000, 1200)
+    arena94 = pygame.Rect(0, 0, 2000, 1200)
     # --- 1) chatarra: va al montón MÁS CERCANO, se acopla, lo consume y huye por el borde más cercano
     scr_g = pygame.sprite.Group(ScrapItem((700, 600), 25), ScrapItem((400, 600), 40))
     near_s, far_s = sorted(scr_g, key=lambda s_: s_.pos.x, reverse=True)
-    sd1 = _SD((900, 600))
+    sd1 = _SD((900, 600), arena=arena94)
     sd1.update(1 / 60, scr_g)
     assert sd1.state == "seek_scrap" and sd1.goal is near_s
     for _ in range(60 * 3):
@@ -1182,7 +1182,7 @@ def test_094_carronero_chatarra_sabotaje_huida_apagon_de_8_s_y_botin_al(game):
             "b": sd1.exit_point.y > 1200}[side_]                                     # el borde más cercano
     # si se le adelantan mientras se acopla, busca otro botín
     scr_g2 = pygame.sprite.Group(ScrapItem((500, 300), 25), ScrapItem((500, 500), 25))
-    sd2 = _SD((500, 280))
+    sd2 = _SD((500, 280), arena=arena94)
     for _ in range(20):
         sd2.update(1 / 60, scr_g2)
     assert sd2.state == "latching"
@@ -1193,7 +1193,7 @@ def test_094_carronero_chatarra_sabotaje_huida_apagon_de_8_s_y_botin_al(game):
     assert sd2.state == "seek_scrap" and sd2.goal is not taken and sd2.goal.alive()
     # también roba núcleos de plasma
     cores_g = pygame.sprite.Group(_CI((300, 300), 2))
-    sd3 = _SD((300, 320))
+    sd3 = _SD((300, 320), arena=arena94)
     for _ in range(120):
         sd3.update(1 / 60, pygame.sprite.Group(), cores_g)
     assert sd3.cores_value == 2 and sd3.state == "fleeing" and sd3.stolen_scrap == 0
@@ -1209,7 +1209,7 @@ def test_094_carronero_chatarra_sabotaje_huida_apagon_de_8_s_y_botin_al(game):
     tw_s = next(iter(w.towers))
     a2.grid.update()
     assert pyl_a.is_powered and pyl_b.is_powered and tw_s.is_powered
-    sd4 = _SD(pyl_b.pos + Vector2(0, 120))                                          # más cerca de B
+    sd4 = _SD(pyl_b.pos + Vector2(0, 120), arena=arena94)                            # más cerca de B
     sd4.arena = a2.map_rect
     sab_log = []
     sd4.on_sabotage = lambda d_, p_: sab_log.append((p_, a2.wave.wave_time))
@@ -1238,7 +1238,7 @@ def test_094_carronero_chatarra_sabotaje_huida_apagon_de_8_s_y_botin_al(game):
     assert not pyl_b.alive() and not tw_s.is_powered and pyl_a.is_powered
     assert all(c_ is not pyl_b and n_ is not pyl_b for c_, n_ in a2.grid.feeds)
     # con chatarra en el suelo, el sabotaje cede: la chatarra manda
-    sd5 = _SD(pyl_a.pos + Vector2(0, 200), pylon=pyl_a)
+    sd5 = _SD(pyl_a.pos + Vector2(0, 200), pylon=pyl_a, arena=arena94)
     sd5.update(1 / 60, pygame.sprite.Group(), None, w.pylons)
     assert sd5.state == "seek_pylon"
     loot5 = a2._drop_scrap(pyl_a.pos + Vector2(0, 260), 25)
@@ -1248,7 +1248,7 @@ def test_094_carronero_chatarra_sabotaje_huida_apagon_de_8_s_y_botin_al(game):
     loot5.kill()
     # --- 3) botín al morir: lo robado + su drop base; y no ataca al Operador
     pl_s6 = Player(Vector2(a2.CC_POS) + Vector2(0, 230), a2.map_w, a2.map_h)     # un Operador de prueba al lado
-    sd6 = _SD(Vector2(pl_s6.pos) + Vector2(5, 0))
+    sd6 = _SD(Vector2(pl_s6.pos) + Vector2(5, 0), arena=arena94)
     sd6.stolen_scrap = 25
     sd6.on_death = a2._on_scavenger_death
     w.scavengers.add(sd6); w.targets.add(sd6); w.all_sprites.add(sd6)

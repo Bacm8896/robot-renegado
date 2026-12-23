@@ -1,11 +1,13 @@
 """Habilidades del chasis de AURA (UNITS.AURA_CHASSIS): cada pieza INSTALADA en la Base Central suma una.
 
-Las tres pasivas que tocan otras clases se guardan como valores de clase/módulo y se recalculan desde los recursos cada
-vez que entra una escena (o se instala una pieza), así nunca viajan entre campañas:
-  2/6 torretas +10% de daño (Building.aura_boost) · 4/6 VULCANO repara más barato (Vulcano.cost_mult) ·
-  5/6 drones de la Fábrica más rápidos (factory.AURA_BOOST["speed"]).
+Las tres pasivas que tocan otras clases se escriben en los modificadores de la escena (world.mods, ver modifiers.py) y se
+recalculan desde los recursos cada vez que entra una escena (o se instala una pieza), así nunca viajan entre campañas:
+  2/6 torretas +10% de daño (aura_turret_damage) · 4/6 VULCANO repara más barato (repair_cost_mult) ·
+  5/6 drones de la Fábrica más rápidos (drone_speed).
 El aviso de oleada (1/6) lo da Act2State, el escaneo (3/6) el radar y el dron AURA (6/6) las escenas de combate."""
 from src.config import UNITS as U
+from src.mechanics import command_tree
+from src.mechanics.modifiers import Modifiers
 
 
 def parts(res):
@@ -17,25 +19,23 @@ def has(res, key):
     return parts(res) >= U.AURA_CHASSIS[key]
 
 
-def apply(res, commander=True):
+def apply(res, commander=True, mods=None):
     """Ajusta las pasivas del chasis a las piezas instaladas de `res` (0 piezas = todo a su valor base). También ajusta
-    las de la rama de Mando del árbol (command_tree), que solo cuentan con `commander` (modo Comandante)."""
-    from src.mechanics import command_tree
-    from src.entities.building import Building
-    from src.entities.vulcano import Vulcano
-    from src.entities import factory
+    las de la rama de Mando del árbol (command_tree), que solo cuentan con `commander` (modo Comandante). Las escribe en
+    `mods` (los modificadores de la escena, world.mods) y los devuelve; sin `mods`, en unos nuevos."""
+    mods = mods if mods is not None else Modifiers()
     A = U.AURA_CHASSIS
-    Building.aura_boost = A["turret_damage"] if has(res, "aim_parts") else 0.0
-    Vulcano.cost_mult = A["repair_cost_mult"] if has(res, "repair_parts") else 1.0
-    factory.AURA_BOOST["speed"] = A["drone_speed"] if has(res, "signal_parts") else 0.0
-    command_tree.apply(res, commander)
+    mods.aura_turret_damage = A["turret_damage"] if has(res, "aim_parts") else 0.0
+    mods.repair_cost_mult = A["repair_cost_mult"] if has(res, "repair_parts") else 1.0
+    mods.drone_speed = A["drone_speed"] if has(res, "signal_parts") else 0.0
+    command_tree.apply(res, commander, mods)
+    return mods
 
 
-def refresh_drones(drones):
-    """Ajusta la velocidad de los drones de Fábrica YA desplegados a la pasiva 5/6 actual (al instalar la pieza en la base:
-    los nuevos ya salen con ella desde drone_stats)."""
-    from src.entities import factory
-    mult = 1 + factory.AURA_BOOST["speed"]
+def refresh_drones(drones, mods=None):
+    """Ajusta la velocidad de los drones de Fábrica YA desplegados a la pasiva 5/6 de `mods` (al instalar la pieza en la
+    base: los nuevos ya salen con ella desde drone_stats)."""
+    mult = 1 + (mods.drone_speed if mods is not None else 0.0)
     for d in drones:
         if getattr(d, "drone_type", None) not in U.DRONE_TYPES or "speed" not in d.stats:
             continue

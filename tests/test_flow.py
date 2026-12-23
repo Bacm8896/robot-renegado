@@ -14,11 +14,13 @@ from src.entities.player import Player as _Player
 from src.entities.power import reaches as _reaches15
 from src.managers.resource_manager import ResourceManager
 from src.managers.state_machine import GameState, SubAct
+from src.mechanics.modifiers import Modifiers
 from src.mechanics.wave import Wave
 import src.scenes.base_management as _bmmod
 from src.scenes.base_management import SIEGE_DENIED as _DENIED15
 
-from helpers import build, build_bm, dismiss, held, left_click, mouse, mpos, new_act2, press, raze, right_click, step
+from helpers import (build, build_bm, dismiss, held, left_click, mouse, mpos, new_act2, new_game, press, raze, right_click,
+                     step)
 
 
 def test_017_acto_2_partido_2_1_asedio_base_central_2_2_asalto(game):
@@ -471,3 +473,27 @@ def test_102_flujo_completo_5_oleadas_asalto_victoria(game):
     assert game.machine.current_state is GameState.VICTORY
     press(game, pygame.K_RETURN)
     assert game.machine.current_state is GameState.MENU
+
+
+def test_103_los_modificadores_viven_en_el_mundo_de_cada_escena(game):
+    """Estado global: AURA, la rama de Mando y los premios viven en world.mods y no pasan de una escena o partida a otra"""
+    nodes = {"linea_montaje", "reciclaje_campo", "red_eficiente", "artilleria_pesada"}
+    a2 = new_act2(game, metal=2000, before=lambda r_: r_.op_nodes.update(nodes))
+    m = a2.world.mods
+    assert (m.factory_time_mult, m.scrap_mult, m.turret_energy_mult, m.command_turret_damage) == (0.75, 1.25, 0.80, 0.15)
+    m.reward_turret_damage = 0.25                                       # premio «Munición incendiaria» de este mapa
+    assert build(a2, "pylon", (520, 600)) and build(a2, "tower", (600, 660))
+    tw = next(iter(a2.world.towers))
+    assert abs(tw.hit_damage - tw.damage * (1 + 0.25 + m.aura_turret_damage + 0.15)) < 1e-9
+    assert tw.energy_draw() == 4                                        # Red Eficiente: 5 -> 4
+    # otra partida a la vez: empieza sin nada de la primera, y la primera conserva lo suyo
+    otra = new_act2(new_game(), metal=2000)
+    mo = otra.world.mods
+    assert (mo.factory_time_mult, mo.scrap_mult, mo.turret_energy_mult, mo.command_turret_damage) == (1.0, 1.0, 1.0, 0.0)
+    assert mo.reward_turret_damage == 0.0 and m.reward_turret_damage == 0.25
+    assert tw.energy_draw() == 4 and Modifiers().turret_damage_mult == 1.0
+    # escena del Operador: mundo nuevo, sin premio y sin rama de Mando
+    game.machine.transition(GameState.MENU)
+    game.machine.transition(GameState.SUB_ACT_1_2)
+    m12 = game.machine.screens[GameState.SUB_ACT_1_2].world.mods
+    assert (m12.factory_time_mult, m12.scrap_mult, m12.command_turret_damage, m12.reward_turret_damage) == (1.0, 1.0, 0.0, 0.0)

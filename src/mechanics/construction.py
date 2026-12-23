@@ -482,7 +482,7 @@ class ConstructionMixin(BunkerMixin):
         if btype is not None:
             if not self.res.structure_unlocked(btype):
                 return ("build", btype), locked_card(btype, self.res)
-            return ("build", btype), building_card(btype, self._cost(btype), self.res, self.energy_free())
+            return ("build", btype), building_card(btype, self._cost(btype), self.res, self.energy_free(), self.world.mods)
         world_pos = self.camera.to_world(mouse)
         bunker_card = self.bunker_hover_card(world_pos)
         if bunker_card is not None:                         # sitio de obra del Búnker y su consola
@@ -630,7 +630,7 @@ class ConstructionMixin(BunkerMixin):
         self._sync_energy()
         if btype == "pylon":                                 # aporta +5 y cuesta 1: siempre suma, nunca se bloquea
             return True
-        return Building.energy_need(btype) <= self.energy_free()
+        return Building.energy_need(btype, self.world.mods) <= self.energy_free()
 
     def _try_build(self, mouse_pos):
         btype = self.build_choice
@@ -649,7 +649,7 @@ class ConstructionMixin(BunkerMixin):
             return
         scrap, cores = self._cost(btype), Building.STATS[btype]["cores"]
         if not self._energy_ok(btype):                       # la energía limita las torretas: hacen falta más pilones
-            need = Building.energy_need(btype)
+            need = Building.energy_need(btype, self.world.mods)
             self.energy_warning = 4.0
             self.notify(f"Energía insuficiente: {Building.LABELS[btype]} necesita {need} y quedan {self.energy_free()}. "
                         "Extiende la red con más pilones.", 3)
@@ -661,7 +661,7 @@ class ConstructionMixin(BunkerMixin):
             return
         self.res.pay(scrap, cores)
         deposit = self._deposit_at(Vector2(rect.center)) if btype == "extractor" else None
-        b = create_building(btype, rect.center, deposit=deposit)
+        b = create_building(btype, rect.center, self.world.mods, deposit=deposit)
         self._register(b)                                                       # construccion instantanea
         self.grid.update()                                                      # BFS al construir
         self._sync_energy()
@@ -743,7 +743,7 @@ class ConstructionMixin(BunkerMixin):
             pygame.draw.rect(screen, color, srect, 2)
         hud = getattr(getattr(self, "game", None), "hud", None)           # estado energético futuro junto al fantasma
         if hud is not None and valid:
-            cost = Building.energy_need(btype)
+            cost = Building.energy_need(btype, self.world.mods)
             used, cap = self.res.energy, self.res.energy_cap
             if unpowered:
                 label, tint = "SIN RED: quedará apagada", color

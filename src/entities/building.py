@@ -8,7 +8,7 @@ from src.config import UNITS as U
 from src.core.audio_manager import audio
 from src.entities import GameSprite
 from src.entities.projectile import Projectile
-from src.mechanics import combat
+from src.mechanics import combat, modifiers
 from src.ui import structure_art as art
 from src.ui.combat_feedback import health_bar
 
@@ -71,10 +71,6 @@ class Building(GameSprite):
     # solo funcionan dentro del radio de un nodo energizado (el muro lo necesita únicamente al electrificarse)
     REQUIRES_POWER = TURRETS + ("extractor", "foco", "fabrica", "compuerta")
     repairable = True
-    damage_boost = 0.0                            # premio «Munición incendiaria»: +% de daño de las torretas (solo el mapa)
-    aura_boost = 0.0                              # pieza 2/6 del chasis de AURA: +% de daño de las torretas (aura_chassis)
-    command_boost = 0.0                           # rama de Mando, Artillería Pesada: +% de daño de las torretas (command_tree)
-    energy_mult = 1.0                             # rama de Mando, Red Eficiente: consumo de las torretas (command_tree)
     _destroyed = False                            # True tras kill(): ya no recibe daño ni vuelve a avisar
     art_style = None                              # "reactor": núcleo rediseñado del 1.3 (solo cambia el dibujo)
 
@@ -150,17 +146,20 @@ class Building(GameSprite):
 
     # --- mejoras del muro: Reforzado (nivel 2) y Electrificado (nivel 3) ---
     @staticmethod
-    def energy_need(btype):
-        """Energía que pedirá una estructura NUEVA de `btype` (al colocarla y en su tarjeta), con la Red Eficiente aplicada."""
+    def energy_need(btype, mods=None):
+        """Energía que pedirá una estructura NUEVA de `btype` (al colocarla y en su tarjeta), con la Red Eficiente de
+        `mods` (los modificadores de la escena) aplicada."""
         e = Building.STATS[btype]["energy"]
-        if Building.energy_mult != 1.0 and btype in TURRETS and e > 0:
-            return max(1, int(e * Building.energy_mult + 0.5))
+        mult = mods.turret_energy_mult if mods is not None else 1.0
+        if mult != 1.0 and btype in TURRETS and e > 0:
+            return max(1, int(e * mult + 0.5))
         return e
 
     def energy_draw(self):
         """Energía que pide a la red: su consumo, con la Red Eficiente (rama de Mando) aplicada a las torretas."""
-        if Building.energy_mult != 1.0 and self.building_type in TURRETS and self.energy_cost > 0:
-            return max(1, int(self.energy_cost * Building.energy_mult + 0.5))
+        mult = modifiers.of(self.world).turret_energy_mult
+        if mult != 1.0 and self.building_type in TURRETS and self.energy_cost > 0:
+            return max(1, int(self.energy_cost * mult + 0.5))
         return self.energy_cost
 
     def wall_upgrade(self):
@@ -429,7 +428,7 @@ class Building(GameSprite):
     @property
     def hit_damage(self):
         """Daño real de cada impacto: el de la torreta más el bonus del mapa (premio «Munición incendiaria») y el de AURA."""
-        return self.damage * (1 + Building.damage_boost + Building.aura_boost + Building.command_boost)
+        return self.damage * modifiers.of(self.world).turret_damage_mult
 
     def _tesla_arc(self, primary, cands):
         """Arco que salta entre `jumps` enemigos cercanos: daño a cada uno y aturdimiento (-40% movimiento 0.3 s)."""
@@ -592,8 +591,9 @@ class Compuerta(Building):
         art.draw_gate_lights(surface, screen_rect, self.is_open, art.now())
 
 
-def create_building(building_type, pos, **kwargs):
-    """Fábrica: los tipos con lógica propia viven en power.py y resource_node.py."""
+def create_building(building_type, pos, mods=None, **kwargs):
+    """Fábrica: los tipos con lógica propia viven en power.py y resource_node.py. `mods`: los modificadores de la escena
+    que la construye (la Fábrica toma de ahí su tiempo de despliegue)."""
     if building_type == "pylon":
         from src.entities.power import PowerPylon
         return PowerPylon(pos)
@@ -602,7 +602,7 @@ def create_building(building_type, pos, **kwargs):
         return Extractor(pos, kwargs["deposit"])
     if building_type == "fabrica":
         from src.entities.factory import Factory
-        return Factory(pos)
+        return Factory(pos, mods)
     if building_type == "compuerta":
         return Compuerta(pos)
     return Building(building_type, pos)

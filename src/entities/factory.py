@@ -11,20 +11,17 @@ from pygame.math import Vector2
 from src.config import UNITS as U
 from src.entities.building import Building
 from src.entities.drones import DRONE_CLASSES, FactoryDrone
+from src.mechanics import modifiers
 from src.ui import structure_art as art
 
 
-AURA_BOOST = {"speed": 0.0}      # pieza 5/6 del chasis de AURA: +% de velocidad de los drones de Fábrica (aura_chassis)
-# Rama de Mando (command_tree): Línea de Montaje (x0,75 a fabricar y desplegar) y Hangar Ampliado (+2 drones por Fábrica)
-COMMAND = {"time_mult": 1.0, "extra_drones": 0}
 
-
-def drones_per_factory():
+def drones_per_factory(mods=None):
     """Drones vivos que sostiene cada Fábrica operativa: 8, o 10 con el Hangar Ampliado."""
-    return U.DRONES_PER_FACTORY + COMMAND["extra_drones"]
+    return U.DRONES_PER_FACTORY + (mods.extra_drones if mods is not None else 0)
 
 
-def drone_stats(drone_type, upgrades=(), rewards=None):
+def drone_stats(drone_type, upgrades=(), rewards=None, mods=None):
     """Copia de UNITS.DRONE_TYPES[tipo] con su mejora permanente sumada si está en `upgrades`. Si el tracker de rewards
     tiene la mejora de recompensa de ese dron, se aplica el mayor de los dos bonus (comprado o de recompensa)."""
     stats = dict(U.DRONE_TYPES[drone_type])
@@ -35,9 +32,10 @@ def drone_stats(drone_type, upgrades=(), rewards=None):
             bonus[key] = max(bonus.get(key, 0), value)
     for key, value in bonus.items():
         stats[key] = stats.get(key, 0) + value
-    if AURA_BOOST["speed"] and "speed" in stats:
-        stats["speed"] = round(stats["speed"] * (1 + AURA_BOOST["speed"]))
-        stats["aura_mult"] = 1 + AURA_BOOST["speed"]   # lo que ya lleva aplicado (aura_chassis.refresh_drones)
+    speed = mods.drone_speed if mods is not None else 0.0     # pieza 5/6 del chasis de AURA (modificadores de la escena)
+    if speed and "speed" in stats:
+        stats["speed"] = round(stats["speed"] * (1 + speed))
+        stats["aura_mult"] = 1 + speed                 # lo que ya lleva aplicado (aura_chassis.refresh_drones)
     stats["mk"] = 2 if bonus else 1                  # Mk.II con la mejora (nombre del tooltip del dron)
     return stats
 
@@ -49,7 +47,7 @@ def fleet_count(world):
 
 def fleet_capacity(world):
     """Máximo de drones vivos: 8 por cada Fábrica operativa."""
-    return drones_per_factory() * sum(1 for f in world.factories if f.alive() and getattr(f, "operational", False))
+    return drones_per_factory(modifiers.of(world)) * sum(1 for f in world.factories if f.alive() and getattr(f, "operational", False))
 
 
 def explorer_cap(world):
@@ -73,15 +71,16 @@ def explorer_committed(world):
 
 
 class Factory(Building):
-    def __init__(self, pos):
+    def __init__(self, pos, mods=None):
         super().__init__("fabrica", pos)
         spec = self.stats
-        self.build_total = spec["build_time"] * COMMAND["time_mult"]   # Línea de Montaje: 15 s en vez de 20
+        time_mult = mods.factory_time_mult if mods is not None else 1.0   # los modificadores de la escena que la construye
+        self.build_total = spec["build_time"] * time_mult   # Línea de Montaje: 15 s en vez de 20
         self.build_left = self.build_total           # segundos de ensamblaje antes de poder fabricar
         self.production_queue = []                   # tipos en espera
         self.current_production = None               # tipo que se fabrica ahora
         self.production_time_left = 0.0
-        self.production_total = self.stats["production_time"] * COMMAND["time_mult"]
+        self.production_total = self.stats["production_time"] * time_mult
         self.drones = []                             # drones fabricados (vivos o caídos)
         self.energy_cost = 0                         # solo consume mientras fabrica
         self.upgrades = set()                        # mejoras permanentes compradas (las fija la escena)
@@ -175,7 +174,7 @@ class Factory(Building):
         return True
 
     def _spawn_drone(self, drone_type):
-        stats = drone_stats(drone_type, self.upgrades, self.rewards)
+        stats = drone_stats(drone_type, self.upgrades, self.rewards, modifiers.of(self.world))
         cls = DRONE_CLASSES[drone_type]
         if U.DRONE_TYPES[drone_type].get("layer") == "air":                  # despegan del helipuerto (centro de la Fábrica)
             pos = Vector2(self.pos)
@@ -199,7 +198,7 @@ class Factory(Building):
             return
         if self.current_production is None and self.production_queue and not self.at_limit:
             self.current_production = self.production_queue.pop(0)
-            self.production_total = self.stats["production_time"] * COMMAND["time_mult"]   # Línea de Montaje: 7,5 s
+            self.production_total = self.stats["production_time"] * modifiers.of(self.world).factory_time_mult   # 7,5 s con la Línea de Montaje
             self.production_time_left = self.production_total
         if self.waiting:                                            # terminado: espera hueco sin gastar energía
             self.energy_cost = 0

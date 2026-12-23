@@ -13,12 +13,12 @@ from src.entities.core_item import CoreItem
 from src.entities.enemy import Enemy, ammo_drop_chance, roll_core_drop, roll_drop
 from src.entities.medkit import Medkit, medkit_drop_chance
 from src.entities.player import Player
-from src.entities.projectile import Projectile
 from src.core.audio_manager import audio
 from src.entities.scrap import ScrapItem
 from src.managers.state_machine import GameState, State, SubAct
 from src.map.game_map import Camera
 from src.mechanics import aura_chassis, combat
+from src.mechanics.modifiers import Modifiers
 from src.mechanics.pathing import FlowField
 from src.ui.dialogue_box import DialogueBox
 from src.ui.tooltips import pickup_card, pickup_under
@@ -39,17 +39,17 @@ class LevelScene(State):
         g = self.game
         self.retried = g.begin_sub_act(self.SUB_ACT)
         self.res = g.resources
-        aura_chassis.apply(self.res, commander=False)      # habilidades de AURA (la rama de Mando no cuenta: hay Operador)
+        mods = Modifiers()
+        aura_chassis.apply(self.res, commander=False, mods=mods)   # habilidades de AURA (la rama de Mando no cuenta: hay Operador)
         combat.FX.clear()
         self.level = self.make_level()
         self.map_rect = pygame.Rect(0, 0, *self.level.size)
-        Projectile.world_rect = self.map_rect
         self.camera = Camera(C.WINDOW_WIDTH, C.WINDOW_HEIGHT)
         self.all_sprites = pygame.sprite.Group()
         self.dynamic = pygame.sprite.Group()           # sprites con update(dt) propio
         self.interactables = []
         self.blockers = pygame.sprite.Group(self.level.solids)   # lo que frena las balas
-        self.world = WorldRefs(all_sprites=self.all_sprites, bounds=self.map_rect)
+        self.world = WorldRefs(all_sprites=self.all_sprites, bounds=self.map_rect, mods=mods)
         w = self.world
         w.solids.add(*self.level.solids)
         self.nav = FlowField(*self.level.size, hard=self.level.wall_cells)
@@ -366,8 +366,8 @@ class LevelScene(State):
         self.dynamic.update(dt)
         w.enemies.update(dt, w.structures, self.nav, w.solids)
         w.bosses.update(dt, w)
-        w.bullets.update(dt)
-        w.enemy_bullets.update(dt)
+        w.bullets.update(dt, w.bounds)                  # las balas se pierden al salir del mapa
+        w.enemy_bullets.update(dt, w.bounds)
         w.shells.update(dt)
         w.scraps.update(dt, self.player)
         w.ammo_boxes.update(dt, self.player)
