@@ -120,6 +120,9 @@ class MainMenuState(State):
         return True
 
     # --- eventos ---
+    def text_input_active(self):
+        return self.mode == "continue"            # la lista de perfiles tiene la caja para escribir un nombre
+
     def handle_event(self, event):
         if self.mode == "continue":
             self._continue_event(event)

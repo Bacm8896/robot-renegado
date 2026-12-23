@@ -15,10 +15,12 @@ from pathlib import Path
 
 import pygame
 
+from src.core import paths
+
 log = logging.getLogger("robot_renegado.assets")
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-IMAGES_ROOT = PROJECT_ROOT / "assets" / "images"
+PROJECT_ROOT = paths.resource_root()            # en el ejecutable de PyInstaller, sys._MEIPASS
+IMAGES_ROOT = paths.assets_dir("images")
 ASSET_FOLDERS = ("portraits", "entities", "structures", "tiles")
 
 # Emisor del diálogo -> archivo del retrato (SISTEMA y OPERADOR comparten el avatar del Operador)
@@ -46,6 +48,11 @@ def scale_keep_aspect(surface, box):
     if size == surface.get_size():
         return surface
     return pygame.transform.smoothscale(surface, size)
+
+
+def _norm(rel):
+    """Ruta relativa con barras `/`: la misma clave en Windows y en Linux para la caché de imágenes y de escalados."""
+    return str(rel).replace("\\", "/")
 
 
 class AssetManager:
@@ -76,7 +83,7 @@ class AssetManager:
 
     def load(self, rel):
         """Carga la imagen una sola vez (`convert_alpha`). Devuelve None si falta o no se puede leer."""
-        rel = str(rel).replace("\\", "/")
+        rel = _norm(rel)
         if rel in self._images:
             return self._images[rel]
         image = None
@@ -104,7 +111,7 @@ class AssetManager:
     # --- escalado con caché ---
     def scaled(self, rel, size, fallback=None):
         """Imagen escalada exactamente a `size`."""
-        key = (str(rel), tuple(size), "exact")
+        key = (_norm(rel), tuple(size), "exact")      # "a\\b.png" y "a/b.png" son la misma imagen
         if key not in self._scaled:
             image = self.load(rel)
             if image is None:
@@ -114,7 +121,7 @@ class AssetManager:
 
     def fitted(self, rel, box, fallback=None):
         """Imagen escalada para caber en `box` conservando la proporción."""
-        key = (str(rel), tuple(box), "fit")
+        key = (_norm(rel), tuple(box), "fit")
         if key not in self._scaled:
             image = self.load(rel)
             if image is None:

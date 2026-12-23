@@ -6,7 +6,7 @@ from pygame.math import Vector2
 import config as C
 from src.config import UNITS as U
 from src.entities.building import Building
-from src.ui import fade
+from src.ui import fade, fonts, surface_cache
 from src.ui.combat_feedback import ALERTS, DamageVignette, WaveBanner, _now
 
 
@@ -45,7 +45,7 @@ class OperatorTreeUI:
         panel = pygame.Rect(40, 118, C.WINDOW_WIDTH - 80, 400)   # 10 recompensas de los mapas 1-5
         pygame.draw.rect(surface, (6, 12, 18), panel)                       # fondo opaco: se lee sobre cualquier escena
         hud.panel(surface, panel, C.CYAN)
-        hud.text(surface, "ÁRBOL DEL OPERADOR · T cierra", (panel.x + 16, panel.y + 8), "m", C.CYAN)
+        hud.text(surface, "ÁRBOL DEL OPERADOR · T o ESC cierra", (panel.x + 16, panel.y + 8), "m", C.CYAN)
         col_w = (panel.w - 32) // len(self.COLUMNS)
         clip = max(12, (col_w - 30) // 9)                                   # caracteres del efecto que caben en la columna
         for ci, (cat, color) in enumerate(self.COLUMNS):
@@ -90,9 +90,7 @@ class HUD:
         self.damage_fx = DamageVignette()
         self._core_hp = None
         self._core_hit = -99.0
-        def font(size):
-            return pygame.font.SysFont("consolas", size, bold=True)
-        self.fonts = {"s": font(15), "m": font(20), "l": font(34), "xl": font(64)}
+        self.fonts = {"s": fonts.mono(15), "m": fonts.mono(20), "l": fonts.mono(34), "xl": fonts.mono(64)}
         self._text_cache = {}
         self._hints = {}              # clave -> (inicio, último dibujo) de las ayudas de controles que se desvanecen
 
@@ -149,9 +147,7 @@ class HUD:
             self.text(surface, label, rect.center, "s", C.WHITE, center=True)
 
     def panel(self, surface, rect, border=C.CYAN):
-        s = pygame.Surface(rect.size, pygame.SRCALPHA)
-        s.fill((*C.PANEL_COLOR, 205))
-        surface.blit(s, rect)
+        surface.blit(surface_cache.filled(rect.size, (*C.PANEL_COLOR, 205)), rect)   # fondo del panel: uno por tamaño
         pygame.draw.rect(surface, border, rect, 1)
 
     def dialogue(self, surface, box):
@@ -640,11 +636,15 @@ class HUD:
         if not banner:
             return
         k = max(0.0, min(1.0, banner["timer"] / 1.0, (banner["total"] - banner["timer"]) / 0.3))
-        surf = pygame.Surface((860, 96), pygame.SRCALPHA)
-        pygame.draw.rect(surf, (24, 4, 4, 225), surf.get_rect())
-        pygame.draw.rect(surf, banner["color"], surf.get_rect(), 3)
-        self.text(surf, banner["title"], (430, 28), "l", banner["color"], center=True)
-        self.text(surf, banner["sub"], (430, 66), "s", C.WHITE, center=True)
+
+        def build():                                       # el banner no cambia mientras se ve: se dibuja una vez
+            surf = pygame.Surface((860, 96), pygame.SRCALPHA)
+            pygame.draw.rect(surf, (24, 4, 4, 225), surf.get_rect())
+            pygame.draw.rect(surf, banner["color"], surf.get_rect(), 3)
+            self.text(surf, banner["title"], (430, 28), "l", banner["color"], center=True)
+            self.text(surf, banner["sub"], (430, 66), "s", C.WHITE, center=True)
+            return surf
+        surf = surface_cache.cached(("siege_banner", banner["title"], banner["sub"], tuple(banner["color"])), build)
         surf.set_alpha(int(255 * k))
         surface.blit(surf, (C.WINDOW_WIDTH // 2 - 430, 150))
 

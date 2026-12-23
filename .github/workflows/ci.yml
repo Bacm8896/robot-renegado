@@ -1,4 +1,4 @@
-# Pruebas sin ventana en cada push y pull request: balance (verify_balance) y todas las pruebas de tests/ (pytest).
+# Pruebas sin ventana en cada push y pull request: ruff, balance (verify_balance) y todas las pruebas de tests/ (pytest).
 name: CI
 
 on:
@@ -23,6 +23,8 @@ jobs:
         run: echo "RR_SAVE_DIR=$RUNNER_TEMP/saves" >> "$GITHUB_ENV"
       - name: Instalar dependencias
         run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Errores reales en el código (ruff, reglas F y B de pyproject.toml)
+        run: ruff check .
       - name: Balance (verify_balance)
         run: python src/verify_balance.py
       - name: Pruebas (pytest)

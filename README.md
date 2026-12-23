@@ -43,7 +43,22 @@ python main.py
 
 En Windows, doble clic en `Jugar.bat`.
 
-Los controles cambian según el modo de juego.
+Atajos de desarrollo para probar sin jugar todo desde el principio (también en Windows, doble clic):
+
+- `Jugar_BaseCentral.bat`: salta el Acto 1 y abre la Base Central, en el Terminal donde eliges qué hacer. Acepta
+  `--nivel N` (nivel de incursión), `--inicial-hecha` (incursión inicial ya completada) y `--modulo` (con el Módulo de
+  Mando y recursos para ensamblar el Búnker).
+- `Jugar_Asedio.bat`: abre directamente la Guerra de Asedio (modo Comandante, mapa de 3000 x 2000).
+
+Los dos usan `tools/start_base_central.py`, que también se puede lanzar con `python`.
+
+Los controles cambian según el modo de juego. En todas las pantallas:
+
+| Acción | Control |
+|---|---|
+| Silenciar o devolver el sonido (efectos y música) | M (no actúa mientras escribes tu nombre) |
+| Pantalla completa o ventana | F11 |
+| Volver al menú principal | Esc en el Terminal (guarda antes), en la victoria y en el reintento |
 
 **Acto 1 · pilotas el Operador**
 
@@ -68,8 +83,8 @@ Los controles cambian según el modo de juego.
 | Seleccionar drones | Clic izquierdo o arrastrar una caja |
 | Ordenar / menú de estructura | Clic derecho |
 | Reparar | R + clic izquierdo |
-| Árbol de mejoras | T |
-| Saltar la preparación o el respiro entre oleadas | N |
+| Árbol de mejoras | T (T o Esc lo cierra) |
+| Saltar la preparación o el respiro entre oleadas | N (el respiro solo en los mapas de campaña) |
 | Elegir premio al destruir una base | 1-3 o clic en la tarjeta |
 
 **Base Central · perspectiva de VULCANO**
