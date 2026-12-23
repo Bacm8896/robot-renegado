@@ -1,4 +1,4 @@
-"""Diccionario maestro de estadísticas de Robot Renegado (Biblia del Juego, versión 3.0).
+"""Diccionario maestro de estadísticas de Robot Renegado (Biblia del Juego, versión 4.0).
 
 Es la ÚNICA fuente de números de unidades, estructuras, drones, recursos y mejoras: Enemy, Building, los drones,
 Player, ResourceManager y config.py leen de aquí, nunca llevan cifras propias. `src/verify_balance.py` compara este
@@ -1027,6 +1027,7 @@ REWARD_DEFINITIONS = {
                               "bonus": {"hp": 80}},
 }
 REWARD_REGEN_DELAY = PLAYER["regen_delay"]   # s sin recibir daño antes de regenerar (la misma espera que la de AURA)
+REWARD_MENU_NAMES = {"AURA_PART_6": "Pieza de AURA de reserva"}   # nombre propio en el menú de campaña
 CAMPAIGN_REWARD_FALLBACK = {"cores": 2}      # si el premio ya lo tenías: núcleos de plasma de consolación
 # Fase 6 · anti-farmeo: premio por GANAR un mapa, solo la primera vez (chatarra, núcleos). En un mapa ya ganado tampoco
 # pagan las bases destruidas ni la consolación de premios repetidos. (derivado)
