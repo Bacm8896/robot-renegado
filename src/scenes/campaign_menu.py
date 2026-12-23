@@ -17,8 +17,8 @@ LABEL_COLORS = {"EXTREMO": (235, 90, 255)}      # etiquetas propias de un mapa (
 
 
 def reward_name(rid):
-    """Nombre legible de un premio de mapa. Las piezas de AURA son genéricas (la siguiente que te falte); la del mapa 5 es
-    de reserva, por si se quedó alguna del Acto 1 en el suelo."""
+    """Nombre legible de un premio de mapa. Las piezas de AURA son genéricas (la siguiente que te falte); la del mapa 5,
+    en El Nexo, es la última."""
     if rid in U.REWARD_MENU_NAMES:
         return U.REWARD_MENU_NAMES[rid]
     return "Pieza de AURA" if rid.startswith("AURA_PART") else U.REWARD_DEFINITIONS[rid]["name"]

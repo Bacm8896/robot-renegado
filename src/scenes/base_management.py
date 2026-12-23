@@ -22,7 +22,7 @@ from src.entities.resource_node import ScrapDeposit
 from src.entities.vulcano import Vulcano
 from src.managers.state_machine import GameState, State
 from src.map.game_map import Camera, GameMap
-from src.mechanics import aura_chassis, combat
+from src.mechanics import aura_chassis, combat, first_tips
 from src.mechanics.base_layout import capture_base, restore_base
 from src.mechanics.bunker import OP4_REQUIRED
 from src.mechanics.construction import ConstructionMixin
@@ -106,6 +106,9 @@ class BaseManagementState(SiteQueueMixin, DroneSelectionMixin, ConstructionMixin
             self.dialogue.say("VULCANO", line, 9)
         self.dialogue.say("SISTEMA", "Modo Comandante: WASD / flechas / bordes mueven la cámara. Elige una estructura y haz clic: "
                                      "VULCANO la construye. [ESPACIO] despliega al Operador.", 9)
+        if self.res.chassis_available > 0:                  # primera vez con piezas sin montar: cómo se instalan (C)
+            for sender, text in first_tips.take(self.res, "base_install"):
+                self.dialogue.say(sender, text, 12)
         self.report_fade = FadeTimer()                      # REPORTE DE VULCANO: 7 s visible y se desvanece ([H] / ratón)
         self.help_fade = FadeTimer()                        # ayudas de controles de abajo: igual ([H] las recupera)
         self.advisor = VulcanAdvisor(self)                  # Mentor VULCANO: tutoriales de desbloqueo reactivos
@@ -367,7 +370,7 @@ class BaseManagementState(SiteQueueMixin, DroneSelectionMixin, ConstructionMixin
             self._dim.fill((0, 0, 0, 190))
         screen.blit(self._dim, (0, 0))
         hud.text(screen, "DESPLIEGUE DEL ASEDIO TÁCTICO", (cx, 190), "l", C.CYAN, center=True)
-        hud.text(screen, "Objetivo: destruir el núcleo de la Fortaleza Enemiga (1200 HP).", (cx, 262), "m", C.WHITE, center=True)
+        hud.text(screen, "Objetivo: destruir el núcleo de la Fortaleza de FORJA (1200 HP).", (cx, 262), "m", C.WHITE, center=True)
         hud.text(screen, f"Recursos de campaña que se transfieren: {res.metal} de chatarra · {res.cores} núcleos de plasma",
                  (cx, 306), "m", C.YELLOW, center=True)
         hud.text(screen, "La Fortaleza evoluciona con el tiempo: cuanto más tardes en atacar, más fuerte será.", (cx, 350), "s",

@@ -246,7 +246,7 @@ def test_039_bunker_de_mando(game):
     left_click(game, sitex.pos)
     assert rg.bunker_built and (rg.metal, rg.cores) == (50, 0) and bmx.bunker.max_hp == 800 and bmx.bunker_console is not None
     left_click(game, bmx.bunker_console.pos)                                               # la consola ya no está bloqueada: pide confirmar
-    assert bmx.siege_prompt and bmx.bunker_console.label == "Iniciar Asedio Táctico a la Fortaleza Enemiga"
+    assert bmx.siege_prompt and bmx.bunker_console.label == "Iniciar Asedio Táctico a la Fortaleza de FORJA"
     press(game, pygame.K_ESCAPE)
     assert not bmx.siege_prompt
     game.machine.draw(game.screen)
