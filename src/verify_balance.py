@@ -132,25 +132,34 @@ GAME_BIBLE = {
     "campaign_maps": {
         "map_1_infiltration": {"difficulty": "easy", "map_size": (2000, 1500), "player_base": (1000, 1125), "bases": 1,
                                "small": [1, 1, 2, 1, 2, 2, 1], "big": [3, 5, 8], "total": 600,
-                               "rewards": ["AURA_PART_1"], "growth": (1, 2), "big_interval": 3},
+                               "rewards": [], "growth": (1, 2), "big_interval": 3,
+                               "stages": [(4, (), 300, None), (0, ("base_1a",), 300, "AURA_PART_1")]},
         "map_2_push": {"difficulty": "medium", "map_size": (2250, 1750), "player_base": (1125, 1375), "bases": 2,
                        "small": [2, 2, 3, 2, 3, 4, 3, 4], "big": [5, 8, 12], "total": 900,
-                       "rewards": ["AURA_PART_2", "PLAYER_UPGRADE_1"], "growth": (1, 3), "garrison": "medium_guard"},
+                       "rewards": ["PLAYER_UPGRADE_1"], "growth": (1, 3), "garrison": "medium_guard",
+                       "stages": [(0, ("base_2a",), 540, None), (0, ("base_2b",), 360, "AURA_PART_2")]},
         "map_3_siege": {"difficulty": "hard", "map_size": (2500, 2000), "player_base": (525, 1250), "bases": 3,
                         "small": [3, 3, 4, 4, 5, 6, 6, 7], "big": [8, 12, 15, 20], "total": 1200,
-                        "rewards": ["AURA_PART_3", "PLAYER_UPGRADE_2", "DRONE_UPGRADE_ATTACK"], "growth": (2, 4),
-                        "assault_interval": 40.0, "base_respite": 30.0, "assault_kill_scrap": 10},
+                        "rewards": ["PLAYER_UPGRADE_2", "DRONE_UPGRADE_ATTACK"], "growth": (2, 4),
+                        "assault_interval": 40.0, "base_respite": 30.0, "assault_kill_scrap": 10,
+                        "stages": [(0, ("base_3a", "base_3b"), 660, None), (0, ("base_3c",), 270, None),
+                                   (0, "foundry", 270, "AURA_PART_3")]},
         # (derivado) mapas 4 y 5: mezcla "elite" (más Arietes y Tanques); el 5 cierra la campaña con la Fundición
         "map_4_convergence": {"difficulty": "hard", "map_size": (2750, 2000), "player_base": (1375, 1300), "bases": 4,
                               "small": [3, 4, 4, 5, 5, 6, 6, 7], "big": [10, 14, 18, 22], "total": 1500,
-                              "rewards": ["AURA_PART_4", "PLAYER_UPGRADE_3", "PLAYER_UPGRADE_4", "DRONE_UPGRADE_BOMBER"],
-                              "growth": (2, 4), "wave_mix": "elite", "garrison": "elite_guard"},
+                              "rewards": ["PLAYER_UPGRADE_3", "PLAYER_UPGRADE_4", "DRONE_UPGRADE_BOMBER"],
+                              "growth": (2, 4), "wave_mix": "elite", "garrison": "elite_guard",
+                              "stages": [(0, ("base_4a", "base_4b"), 720, None), (0, ("base_4c",), 390, None),
+                                         (0, ("base_4d",), 390, "AURA_PART_4")]},
         "map_5_nexus": {"difficulty": "hard", "map_size": (3000, 2250), "player_base": (525, 1125), "bases": 5,
                         "small": [4, 4, 5, 5, 6, 7, 7, 8], "big": [12, 16, 20, 24], "total": 1800,
-                        "rewards": ["DRONE_UPGRADE_RECON", "AURA_PART_6", "PLAYER_UPGRADE_5", "PLAYER_UPGRADE_6",
+                        "rewards": ["DRONE_UPGRADE_RECON", "PLAYER_UPGRADE_5", "PLAYER_UPGRADE_6",
                                     "DRONE_UPGRADE_TROOPER"], "growth": (2, 4), "wave_mix": "elite", "garrison": "elite_guard",
-                        "assault_interval": 40.0, "base_respite": 30.0, "assault_kill_scrap": 10},
+                        "assault_interval": 40.0, "base_respite": 30.0, "assault_kill_scrap": 10,
+                        "stages": [(0, ("base_5a", "base_5b", "base_5c"), 780, None), (0, ("base_5d", "base_5e"), 480, None),
+                                   (0, "foundry", 540, "AURA_PART_6")]},
     },
+    "stage_respite": 30.0,                      # (derivado) segundos sin oleadas al empezar una etapa
     # (derivado) mezclas de oleada propias de un mapa ("wave_mix"): cada cuántos enemigos sale un pesado
     "wave_mixes": {"elite": {"small": {"soldier_every": 2, "ariete_every": 7, "tank_every": 0},
                              "big": {"soldier_every": 2, "ariete_every": 4, "tank_every": 6}}},
@@ -585,7 +594,8 @@ def verify():
         _cmp(problems, f"UNITS.AURA_CHASSIS.{key}", U.AURA_CHASSIS[key], want)
     _cmp(problems, "UNITS.AURA_PART_INFO: una habilidad por pieza", len(U.AURA_PART_INFO), C.CHASSIS_TOTAL_PARTS)
     _cmp(problems, "Piezas de AURA en los premios: una en cada mapa del 1 al 4 y una de reserva en el 5",
-         [sum(r["id"].startswith("AURA_PART") for r in cfg["rewards"]) for cfg in U.CAMPAIGN_MAPS.values()], [1, 1, 1, 1, 1])
+         [sum(rid.startswith("AURA_PART") for rid in U.map_reward_ids(cfg)) for cfg in U.CAMPAIGN_MAPS.values()],
+         [1, 1, 1, 1, 1])
     for key, want in B["aura_drone"].items():
         _cmp(problems, f"UNITS.DRONES[aura].{key}", U.DRONES["aura"][key], want)
     _cmp(problems, "AuraDrone.hp", AuraDrone((0, 0)).max_hp, B["aura_drone"]["hp"])
@@ -661,7 +671,24 @@ def verify():
              B["campaign_spawn_interval"])
     for mix_, want in B["wave_mixes"].items():
         _cmp(problems, f"UNITS.CAMPAIGN_WAVE_MIX[{mix_}]", U.CAMPAIGN_WAVE_MIX.get(mix_), want)
-    used_ = [r["id"] for cfg_ in U.CAMPAIGN_MAPS.values() for r in cfg_["rewards"]]
+    used_ = [rid for cfg_ in U.CAMPAIGN_MAPS.values() for rid in U.map_reward_ids(cfg_)]
+    _cmp(problems, "UNITS.STAGE_RESPITE", U.STAGE_RESPITE, B["stage_respite"])
+    for key, cfg_ in U.CAMPAIGN_MAPS.items():                                  # etapas de cada mapa
+        want = B["campaign_maps"][key]["stages"]
+        got = [(st.get("waves", 0), "foundry" if st.get("foundry") else tuple(st.get("bases", ())), st["time"],
+                st.get("reward")) for st in U.map_stages(cfg_)]
+        _cmp(problems, f"CAMPAIGN_MAPS[{key}].stages", got, want)
+        ids_ = [s_["id"] for s_ in cfg_["enemy_spawn_positions"]]
+        staged = [b for st in U.map_stages(cfg_) for b in st.get("bases", ())]
+        _cmp(problems, f"CAMPAIGN_MAPS[{key}]: cada base en una sola etapa", sorted(staged), sorted(ids_))
+        _cmp(problems, f"CAMPAIGN_MAPS[{key}]: la suma de etapas es total_duration",
+             sum(st["time"] for st in U.map_stages(cfg_)), cfg_["total_duration"])
+        last_ = U.map_stages(cfg_)[-1]
+        _cmp(problems, f"CAMPAIGN_MAPS[{key}]: la pieza de AURA llega en la última etapa",
+             str(last_.get("reward", "")).startswith("AURA_PART"), True)
+        _cmp(problems, f"CAMPAIGN_MAPS[{key}]: la Fundición solo como última etapa y en mapas con Fundición",
+             [bool(st.get("foundry")) for st in U.map_stages(cfg_)],
+             [False] * (len(U.map_stages(cfg_)) - 1) + [bool(cfg_.get("foundry"))])
     _cmp(problems, "CAMPAIGN_MAPS: ningún premio se repite entre mapas", len(used_), len(set(used_)))
     BB = B["boons"]                                                             # premio a elegir
     _cmp(problems, "BASE_BOONS (ids)", list(U.BASE_BOONS), BB["ids"])

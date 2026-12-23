@@ -29,7 +29,7 @@ from src.managers.resource_manager import CampaignRun
 from src.managers.state_machine import GameState, State, SubAct
 from src.map.game_map import Camera, GameMap
 from src.mechanics import aura_chassis, combat
-from src.mechanics.base_layout import capture_base, restore_base
+from src.mechanics.base_layout import capture_base, layout_entries, restore_base
 from src.mechanics.commander import Absent, NoOperator
 from src.mechanics.construction import ConstructionMixin
 from src.mechanics.fog import MapFog
@@ -56,6 +56,8 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
     CC_POS = Vector2(C.ACT2_CC_POS)
     FOUNDRY_POS = Vector2(C.ACT2_FOUNDRY_POS)
     SPAWN_ZONE = pygame.Rect(C.ACT2_SPAWN_ZONE)            # puertas de la Fundicion
+    stages = []                                            # etapas del mapa de campaña (las fija enter())
+    stage_index = 0
 
     def enter(self):
         self.assault = self.game.machine.current_state is GameState.ACT_2_ASSAULT     # sub-acto 2.2
@@ -65,11 +67,16 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         mods = Modifiers()
         aura_chassis.apply(self.res, mods=mods)   # habilidades de las piezas de AURA instaladas (torretas, VULCANO, drones)
         run = self.res.campaign_run
-        if retried and not self.assault:                   # reintento del mapa: base, drones y AURA como al empezarlo
+        stage_resume = retried and not self.assault and self.res.campaign_stage > 0
+        if retried and not self.assault and not stage_resume:   # reintento del mapa: base, drones y AURA como al empezarlo
             run.start_map(self.res.campaign_map, res=self.res)
-        elif retried:                                      # reintento del 2.2: AURA vuelve, la base es la del final del 2.1
-            run.restart_attempt()
+        elif retried:                                      # reintento del 2.2 o de una etapa: la base es la del final de
+            run.restart_attempt()                          # la etapa anterior y AURA vuelve
         self.scenario = sc = scenario_of(self.res)         # mapa de campaña (o el clásico)
+        self.stages = sc.stages                            # etapas del mapa ([] = una sola parte)
+        self.stage_index = min(self.res.campaign_stage, len(self.stages) - 1) if self.stages else 0
+        self.stage_waves = 0                               # oleadas contenidas en la etapa en curso (objetivo "waves")
+        self.stage_reward_given = False
         self.CC_POS, self.map_w, self.map_h = Vector2(sc.cc_pos), sc.w, sc.h
         self.FOUNDRY_POS = Vector2(sc.foundry_pos) if sc.foundry_pos is not None else None
         self.SPAWN_ZONE = sc.spawn_zone
@@ -108,6 +115,8 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         restore_base(self, self.res)                      # base guardada en la Base Central (con su vida)
         self.setup_bunker()                               # sitio de obra del Búnker de Mando (o el Búnker ya ensamblado)
         self.foundry_core = build_foundry(self.FOUNDRY_POS, w) if self.FOUNDRY_POS is not None else None
+        if self.foundry_core is not None and self.stages and not self.stage_is_foundry():
+            self.foundry_core.sealed = True                # mapas por etapas: la Fundición espera a su etapa
         # Modo Comandante: el Operador no está en el mapa (vista cenital RTS). Construcción, drones y órdenes con el ratón.
         self.player = NoOperator()
         self.absent = Absent()
@@ -141,10 +150,11 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
             self.fog.reveal_fog(s.pos.x, s.pos.y, U.FOG["structure_radius"])
         self._spawn_enemy_bases()
         facs = self.factories                              # drones y cola: del mapa anterior (2.1) o del final del 2.1 (2.2)
-        drones_data = self.res.base_drones if self.assault else None
-        queue_data = self.res.base_factory_queue if self.assault else None
+        carried = self.assault or stage_resume             # 2.2 o reintento de etapa: drones del final de la etapa anterior
+        drones_data = self.res.base_drones if carried else None
+        queue_data = self.res.base_factory_queue if carried else None
         run.deserialize_drones(w, factories=facs, upgrades=self.res.drone_upgrades, rewards=self.res.reward_tracker,
-                               on_collect=self._on_scrap_collected, on_drop=self._on_drone_drop, data=drones_data, origin=self.CC_POS if self.assault else None)
+                               on_collect=self._on_scrap_collected, on_drop=self._on_drone_drop, data=drones_data, origin=self.CC_POS if carried else None)
         run.deserialize_factory_queue(facs, self.res, data=queue_data)
         run.bind(self)                                     # referencias vivas del mapa (se sueltan al terminarlo)
 
@@ -152,7 +162,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         self.wave = WaveManager(w, self.res.threat_level, self.CC_POS, self._on_enemy_death,
                                 self.SPAWN_ZONE if sc.classic or sc.has_foundry else self._base_zones, self.foundry,
                                 plan=sc.plan, break_time=sc.break_time, generator=sc.generator, endless=sc.endless)
-        if self.assault:                                   # 2.2: sin oleadas, solo incursiones de la Fundicion
+        if self.assault or self.stage_is_foundry():        # 2.2 (o etapa de la Fundición): solo incursiones de la Fundición
             self.wave.wave = self.wave.total_waves
             self.wave.phase = "assault"
             self.wave.raid_timer = 5.0
@@ -180,8 +190,12 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
                  ("AURA", "Núcleo en línea. Extiende pilones (4) desde la base: torretas y extractores los necesitan.")]
         if self.vulcano is not None:
             intro.append(("VULCANO", "Repararé las estructuras que caigan por debajo del 50%, a cambio de metal."))
+        if self.stages:                                    # mapa por etapas: AURA presenta la etapa en curso
+            intro.append(("AURA", self.stage_banner()))
         if retried:                                        # al reintentar no se repite la historia: solo un aviso
             self.ally.say(f"Reintento: presupuesto de rescate de {C.RESCUE_METAL} metal.", 6, sender="SISTEMA")
+            if self.stages:
+                self.dialogue.say("AURA", self.stage_banner(), 8)
         else:
             for sender, text in intro:                     # historia clave: pausa el juego hasta avanzarla
                 self.dialogue.say(sender, text, blocking=True)
@@ -401,18 +415,115 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
             n, difficulty = bases_for_alert(self.res.threat_level)
             self.enemy_bases = [EnemyBase(p, difficulty, w) for p in base_positions(n)]
         else:                                             # mapa de campaña: posiciones, dificultad e ids de CAMPAIGN_MAPS
-            self.enemy_bases = []
-            for pos, base_id in sc.base_slots:
-                b = EnemyBase(pos, sc.difficulty, w, garrison_key=sc.cfg.get("garrison"))
-                b.base_id = base_id
-                self.enemy_bases.append(b)
+            self.enemy_bases = []                         # (por etapas: solo las de las etapas ya empezadas)
+            self._spawn_campaign_bases(lambda bid: sc.stage_of_base(bid) <= self.stage_index)
+            return
         for i, b in enumerate(self.enemy_bases):
-            b.index = i                                   # índice del premio de CAMPAIGN_MAPS[...]["rewards"]
+            if getattr(b, "index", None) is None:
+                b.index = i                               # índice del premio de CAMPAIGN_MAPS[...]["rewards"]
         for base in self.enemy_bases:
-            base.on_counterattack = self._enemy_counterattack
-            base.on_evacuate = self._enemy_evacuation
-            base.on_destroyed = self._on_enemy_base_destroyed
-            base.detected = self.fog.is_revealed(base.pos)
+            self._wire_base(base)
+
+    def _wire_base(self, base):
+        base.on_counterattack = self._enemy_counterattack
+        base.on_evacuate = self._enemy_evacuation
+        base.on_destroyed = self._on_enemy_base_destroyed
+        base.detected = self.fog.is_revealed(base.pos)
+
+    def _spawn_campaign_bases(self, wanted):
+        """Crea las bases del mapa de campaña cuyo id cumple `wanted(id)` y aún no existen. Devuelve las nuevas."""
+        sc, have = self.scenario, {getattr(b, "base_id", None) for b in self.enemy_bases}
+        new = []
+        for pos, base_id in sc.base_slots:
+            if base_id in have or not wanted(base_id):
+                continue
+            b = EnemyBase(pos, sc.difficulty, self.world, garrison_key=sc.cfg.get("garrison"))
+            b.base_id = base_id
+            b.index = sc.slot_index(base_id)              # índice del premio de CAMPAIGN_MAPS[...]["rewards"]
+            self._wire_base(b)
+            self.enemy_bases.append(b)
+            new.append(b)
+        return new
+
+    # --- etapas del mapa de campaña (UNITS.CAMPAIGN_MAPS[...]["stages"]) ---
+    @property
+    def stage(self):
+        return self.stages[self.stage_index] if self.stages else None
+
+    def stage_is_foundry(self):
+        return bool(self.stages) and bool(self.stage.get("foundry"))
+
+    def stage_banner(self):
+        st = self.stage
+        return f"Etapa {self.stage_index + 1}/{len(self.stages)} · {st['name']}. {st.get('intro', '')}".strip()
+
+    def stage_goal_met(self):
+        """¿Cumplido el objetivo de la etapa en curso? (aguantar oleadas, destruir sus bases o demoler la Fundición)."""
+        st = self.stage
+        if st is None:
+            return False
+        if st.get("foundry"):
+            return self.foundry_core is not None and not self.foundry_core.alive() and not self.bases_left()
+        if st.get("bases"):
+            mine = [b for b in self.enemy_bases if getattr(b, "base_id", None) in st["bases"]]
+            return len(mine) == len(st["bases"]) and all(b.destroyed for b in mine)
+        return self.stage_waves >= st.get("waves", 0)
+
+    def _check_stage(self):
+        """Etapa cumplida: premio de la etapa y, si no es la última, paso a la siguiente (la última cierra el mapa)."""
+        if not self.stages or self.victory or not self.stage_goal_met():
+            return
+        if not self.stage_reward_given:
+            self.stage_reward_given = True
+            rid = self.stage.get("reward")
+            if rid and not self.res.campaign_run.is_repeat:
+                self._apply_reward({"id": rid})
+        if self.stage_index < len(self.stages) - 1:
+            self.advance_stage()
+
+    def advance_stage(self):
+        """Empieza la etapa siguiente en el mismo mapa: su tiempo, sus bases (o la Fundición sin sello), respiro de
+        STAGE_RESPITE s y checkpoint (perder desde aquí repite solo esta etapa, con la base y los drones de ahora)."""
+        self.stage_index += 1
+        self.res.campaign_stage = self.stage_index
+        self.res.campaign_stage_t = self.res.campaign_time           # la etapa empieza ahora (su tiempo mínimo cuenta desde aquí)
+        self.stage_waves = 0
+        self.stage_reward_given = False
+        st = self.stage
+        self.ally.say(f"Etapa {self.stage_index} superada.", 4, sender="SISTEMA")
+        if st.get("foundry"):
+            if self.res.vulcano_online and not self.assault:          # como el paso 2.1 -> 2.2 de siempre
+                capture_base(self, self.res)
+                self.capture_enemy_state()
+                self.res.base_drones = CampaignRun.serialize_drones(self.world.drones)
+                self.res.base_factory_queue = CampaignRun.serialize_factory_queue(self.factories)
+                self.game.advance(GameState.ACT_2_ASSAULT)
+                return
+            if self.foundry_core is not None:
+                self.foundry_core.sealed = False
+            self.wave.wave = max(self.wave.wave, self.wave.total_waves)
+            self.wave.phase = "assault"
+            self.wave.raid_timer = U.STAGE_RESPITE
+            self._deploy_aura()
+        else:
+            self._spawn_campaign_bases(lambda bid: bid in st["bases"])
+            self.wave.grant_respite(U.STAGE_RESPITE)
+        self.dialogue.say("AURA", self.stage_banner(), 8)
+        self.ally.say(f"{U.STAGE_RESPITE:.0f} s de respiro para empezar la etapa. Repara y refuerza.", 5)
+        self._stage_checkpoint()
+
+    def _stage_checkpoint(self):
+        """Reintento del sub-acto 2.1 = empezar esta etapa: base, drones, bases enemigas y niebla de este momento. Solo
+        cambia el checkpoint: la base guardada del jugador (la de la Base Central) no se toca."""
+        if self.assault:
+            return
+        snap = self.res.snapshot()
+        snap.update(base_layout=layout_entries(self), base_core_hp=self.core.hp,
+                    base_deposits=[d.total_metal for d in self.deposit_list],
+                    base_drones=CampaignRun.serialize_drones(self.world.drones),
+                    base_factory_queue=CampaignRun.serialize_factory_queue(self.factories),
+                    enemy_bases_state=[b.dump() for b in self.enemy_bases], act2_fog=self.fog.dump())
+        self.game.checkpoints[SubAct.S2_1] = snap
 
     def spawn_enemy_bases(self, num_bases, difficulty):
         """Añade `num_bases` bases con IA de la dificultad dada (escalable: 1, 2, 3 o más)."""
@@ -484,14 +595,15 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         self.res.add_cores(reward["cores"])
         self.res.add_alloy(reward["alloy"])
         left = len(self.bases_left())
+        later = bool(self.stages) and self.stage_index < len(self.stages) - 1      # aún quedan etapas por delante
         self.ally.say(f"¡Base enemiga destruida! +{reward['scrap']} chatarra, +{reward['cores']} núcleo, "
                       f"+{reward['alloy']} aleación. "
-                      + (f"Quedan {left}." if left else "No quedan bases enemigas."), 5)
+                      + (f"Quedan {left}." if left else "Etapa despejada." if later else "No quedan bases enemigas."), 5)
         rewards = self.scenario.rewards
         idx = getattr(base, "index", None)
         if idx is not None and idx < len(rewards):
             self._apply_reward(rewards[idx])
-        if left or (self.foundry_core is not None and self.foundry_core.alive()):
+        if left or later or (self.foundry_core is not None and self.foundry_core.alive()):
             if self.wave.grant_respite(self.scenario.cfg.get("base_respite", 0) if self.scenario.cfg else 0):
                 self.ally.say(f"Base caída: {self.scenario.cfg['base_respite']:.0f} s de respiro. Repara y refuerza.", 5)
             self.forja("base_lost")
@@ -768,15 +880,25 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         screen.blit(surf, (C.WINDOW_WIDTH // 2 - 220, 96))
 
     def check_victory_condition(self):
-        """Victoria: todas las bases enemigas destruidas (y la Fundición, si el mapa la incluye)."""
+        """Victoria: todas las bases enemigas destruidas (y la Fundición, si el mapa la incluye). Por etapas: cumplida
+        la última etapa."""
+        if self.stages:
+            return self.stage_index == len(self.stages) - 1 and self.stage_goal_met()
         if self.bases_left():
             return False
         return self.foundry_core is None or not self.foundry_core.alive()
 
     def campaign_time_left(self):
         """Segundos que quedan en un mapa de campaña (None en el clásico)."""
-        total = self.scenario.total_duration
+        total = self.time_limit()
         return None if total is None else max(0.0, total - self.res.campaign_time)
+
+    def time_limit(self):
+        """Fin del mapa en su reloj (None en el clásico). Por etapas, el tiempo del mapa es el mismo de siempre, pero
+        cada etapa tiene garantizado al menos su "time" desde que empieza (sirve al reintentar una etapa tardía)."""
+        if self.stages:
+            return max(self.scenario.total_duration, self.res.campaign_stage_t + self.stage["time"])
+        return self.scenario.total_duration
 
     def _update_fog(self):
         """Los drones (Exploradores 400 px) y los Focos descubren el mapa; las bases reveladas se marcan."""
@@ -1011,6 +1133,8 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         self.wave.update(dt)
         self._aura_wave_warning()
         for name, n in self.wave.pop_events():
+            if name == "wave_clear":
+                self.stage_waves += 1                       # objetivo "waves" de la etapa en curso
             if name == "wave_start":
                 if n == 1:
                     self._deploy_aura()
@@ -1025,7 +1149,9 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
             elif name == "wave_clear" and n < self.wave.total_waves:
                 self.ally.say(f"Oleada {n} contenida. Repara y reconstruye.", 4)
             elif name == "assault_start":
-                if self.res.vulcano_online and not self.assault and (self.scenario.classic or self.scenario.has_foundry):
+                if self.stages:                                          # por etapas: la Fundición tiene su propia etapa
+                    self.dialogue.say("AURA", "Oleadas contenidas: ahora solo llegan incursiones. Sal a por las bases.", 6)
+                elif self.res.vulcano_online and not self.assault and (self.scenario.classic or self.scenario.has_foundry):
                     capture_base(self, self.res)                         # fin del sub-acto 2.1: VULCANO gestiona la base
                     self.capture_enemy_state()
                     self.res.base_drones = CampaignRun.serialize_drones(self.world.drones)       # los drones pasan al 2.2
@@ -1084,6 +1210,9 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
             self.res.add_metal(extractor.collect_income())
 
         self._update_hints(dt)
+        self._check_stage()                                 # mapas por etapas: premio y paso a la siguiente
+        if self.game.machine.active is not self:            # la etapa de la Fundición se juega en el 2.2
+            return
         if not self.victory and self.check_victory_condition():
             self.victory = True                             # victoria: todas las bases enemigas (y la Fundición, si hay)
             self.ally.say("¡Bases enemigas arrasadas!" if self.foundry_core is None
@@ -1093,9 +1222,10 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
               and not self.victory):
             self.foundry_note = True
             self.ally.say(f"Fundición demolida, pero quedan {len(self.bases_left())} base(s) enemiga(s). ¡Destrúyelas!", 6)
-        elif (not self.victory and self.scenario.total_duration is not None
-              and self.res.campaign_time >= self.scenario.total_duration):
-            self.fail_reason = "TIEMPO AGOTADO: las bases enemigas siguen en pie."
+        elif (not self.victory and self.time_limit() is not None
+              and self.res.campaign_time >= self.time_limit()):
+            self.fail_reason = (f"TIEMPO AGOTADO en la etapa {self.stage_index + 1}: {self.stage['name']}." if self.stages
+                                else "TIEMPO AGOTADO: las bases enemigas siguen en pie.")
             self.ally.say("Se acabó el tiempo de la misión...", 3)
             self.end_timer = 1.5
         elif not self.victory and not self.core.alive():
@@ -1170,7 +1300,9 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
                   "fog": self.fog, "enemy_bases": self.enemy_bases,
                   "foundry_pool": self.foundry.enemy_scrap_pool, "foundry_core": self.foundry_core,
                   "sub_act": self.sub_act.value, "world_size": (self.map_w, self.map_h),
-                  "campaign_title": None if self.scenario.classic else self.scenario.name,
+                  "campaign_title": None if self.scenario.classic else (
+                      f"{self.scenario.name} · Etapa {self.stage_index + 1}/{len(self.stages)}" if self.stages
+                      else self.scenario.name),
                   "campaign_left": self.campaign_time_left(),
                   "structures": w.structures, "deposits": w.deposits, "drones": w.drones,
                   "enemies": list(w.enemies) + [s for s in w.scavengers if s.detected], "vulcano": self.vulcano is not None, "revealers": self.revealers(),
