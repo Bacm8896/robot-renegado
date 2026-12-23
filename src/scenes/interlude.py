@@ -144,10 +144,23 @@ class InterludeState(State):
         else:
             self.board_msg = "Supera antes la Op 1 (Reconocimiento de Perímetro) para proceder al Acto 2."
 
+    def back_to_menu(self):
+        """[ESC] Vuelve al menú principal, pero antes guarda el perfil: así no se pierden las mejoras compradas en el
+        Terminal desde que se entró (el autoguardado de `enter` es anterior a esas compras). Si el guardado falla, se queda
+        aquí y lo avisa en el tablero. Devuelve True si volvió al menú."""
+        if self.game.resources.campaign_run.named and self.game.autosave("ACT_2_BASE") is None:
+            self.board_msg = "No se pudo guardar la partida: sigues en el Terminal para no perder tus mejoras."
+            audio.play("error")
+            return False
+        self.game.machine.transition(GameState.MENU)
+        return True
+
     def handle_event(self, event):
         if event.type == pygame.KEYDOWN:
             digits = (pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5)
-            if event.key in digits[:len(U.OPS_ORDER)]:
+            if event.key == pygame.K_ESCAPE:
+                self.back_to_menu()
+            elif event.key in digits[:len(U.OPS_ORDER)]:
                 self.launch_op(U.OPS_ORDER[digits.index(event.key)])
             elif event.key in (pygame.K_UP, pygame.K_DOWN):
                 step = -1 if event.key == pygame.K_UP else 1
@@ -261,7 +274,7 @@ class InterludeState(State):
                                         "listo para montar" if r.command_module else "sin Módulo de Mando"))
         if status:
             hud.text(screen, " · ".join(status), (60, 205), "s", C.ORANGE)
-        hint = self.board_msg or "TABLERO DE INCURSIONES · [1-5] desplegar · ↑/↓ + ENTER · repetibles"
+        hint = self.board_msg or "[1-5] desplegar · ↑/↓ + ENTER · repetibles · ESC guarda y sale"
         hud.text(screen, fit_px(hud, hint, 560), (60, 222), "s", C.ORANGE if self.board_msg else C.YELLOW)   # sin pisar el árbol
 
         mouse = pygame.mouse.get_pos()

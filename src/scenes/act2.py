@@ -915,6 +915,9 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
                     or (event.type == pygame.MOUSEBUTTONDOWN and event.button == 1)):
                 self.dialogue.advance()
             return
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE and self.show_tree:
+            self.show_tree = False                         # ESC cierra el árbol del Operador antes que cualquier otra cosa
+            return
         if getattr(self, "boon_offer", None) is not None and self._boon_event(event):   # eligiendo premio
             return
         if self.tactical_camera_event(event, (self.map_w, self.map_h)):   # clic central arrastrado (pausa)
