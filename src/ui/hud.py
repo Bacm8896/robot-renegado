@@ -6,7 +6,7 @@ from pygame.math import Vector2
 import config as C
 from src.config import UNITS as U
 from src.entities.building import Building
-from src.ui import fade, surface_cache
+from src.ui import fade, fonts, surface_cache
 from src.ui.combat_feedback import ALERTS, DamageVignette, WaveBanner, _now
 
 
@@ -90,9 +90,7 @@ class HUD:
         self.damage_fx = DamageVignette()
         self._core_hp = None
         self._core_hit = -99.0
-        def font(size):
-            return pygame.font.SysFont("consolas", size, bold=True)
-        self.fonts = {"s": font(15), "m": font(20), "l": font(34), "xl": font(64)}
+        self.fonts = {"s": fonts.mono(15), "m": fonts.mono(20), "l": fonts.mono(34), "xl": fonts.mono(64)}
         self._text_cache = {}
         self._hints = {}              # clave -> (inicio, último dibujo) de las ayudas de controles que se desvanecen
 

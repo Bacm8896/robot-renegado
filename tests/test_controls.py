@@ -133,3 +133,11 @@ def test_117_superficies_fijas_se_crean_una_vez_y_se_ven_igual(game):
         shots.append(pygame.image.tostring(screen, "RGBA"))
     assert shots[0] == shots[1]
     assert len(surface_cache._cache) <= surface_cache.MAX_ITEMS
+
+
+def test_118_una_sola_fuente_monoespaciada_con_respaldo(game):
+    """La fuente sale de un solo helper: Consolas primero y respaldos libres; cada tamaño se carga una vez"""
+    from src.ui import fonts
+    assert fonts.MONO_FONTS.split(",")[0] == "consolas" and "dejavusansmono" in fonts.MONO_FONTS
+    assert fonts.mono(15) is fonts.mono(15) and game.hud.fonts["s"] is fonts.mono(15)
+    assert fonts.mono(22).render("FUNDICIÓN", True, (255, 255, 255)).get_width() > 0
