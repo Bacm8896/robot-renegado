@@ -3,7 +3,7 @@
 Juego de acción y estrategia en **Python + Pygame** que mezcla *tower defense* activo, RTS táctico y ARPG en un mundo ciberpunk.
 Controlas al Operador, recoges chatarra, construyes defensas, produces una flota de drones y resistes oleadas junto a dos aliados de IA (AURA y VULCANO) hasta asaltar la fortaleza enemiga.
 
-> Proyecto personal en desarrollo. Todo el arte es procedural (dibujado por código), con *sprites* PNG opcionales que sustituyen al dibujo cuando existen.
+> Proyecto personal en desarrollo. El arte es procedural (dibujado por código); los PNG de `assets/images/` (Operador, enemigos y retratos de AURA, VULCANO y el Operador) sustituyen al dibujo, y si faltan el juego dibuja el suyo.
 
 ![Menú principal](docs/menu.png)
 
@@ -25,7 +25,7 @@ Controlas al Operador, recoges chatarra, construyes defensas, produces una flota
 El juego se verifica sin abrir ventana:
 
 ```
-pytest                        # 102 pruebas sin ventana en tests/, hasta una partida completa (5 oleadas → asalto → victoria)
+pytest                        # más de 100 pruebas sin ventana en tests/, hasta una partida completa (5 oleadas → asalto → victoria)
 python src/verify_balance.py  # comprueba que los stats del diseño, UNITS.py y las clases coinciden
 python tools/balance_sim.py   # simulador de balance
 ```
@@ -53,7 +53,7 @@ Los controles cambian según el modo de juego.
 | Disparar / golpe | Clic izquierdo / clic derecho |
 | Dash | Shift |
 | Interactuar | E |
-| Modo construcción (desde el 1.3) | Espacio, luego 1 pilón · 2 muro · 3 torreta |
+| Modo construcción (desde el 1.5) | Espacio, luego 1 pilón · 2 muro · 3 torreta |
 | Mejorar o vender | Clic derecho sobre la estructura |
 | Reparar | R + clic |
 
@@ -103,7 +103,7 @@ tests/                  pruebas sin ventana (pytest), una por subsistema
 smoke_test.py           lanza las mismas pruebas (comando de siempre)
 ```
 
-~33 000 líneas de Python.
+~35 000 líneas de Python (unas 25 000 del juego y 10 000 de pruebas).
 
 ## ¿Lo jugaste? ¡Cuéntame!
 
