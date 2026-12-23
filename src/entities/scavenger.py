@@ -32,10 +32,11 @@ class ScavengerDrone(GameSprite):
     casts_shadow = True
     shadow_lift = 12
     is_scavenger = True              # lo reconocen el Foco Vigía (detección) y las torretas (blanco prioritario)
-    arena = pygame.Rect(0, 0, C.WINDOW_WIDTH, C.WINDOW_HEIGHT)      # limites del mapa; el estado lo ajusta
 
-    def __init__(self, start_pos, target_pos=None, exit_point=None, pylon=None):
+    def __init__(self, start_pos, target_pos=None, exit_point=None, pylon=None, arena=None):
         super().__init__()
+        # límites del mapa (los fija la escena que lo crea): huye por el borde más cercano y escapa al salir de ellos
+        self.arena = arena if arena is not None else pygame.Rect(0, 0, C.WINDOW_WIDTH, C.WINDOW_HEIGHT)
         spec = U.SCAVENGER
         self.pos = Vector2(start_pos)
         self.vel = Vector2(0, 0)

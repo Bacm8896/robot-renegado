@@ -21,7 +21,6 @@ from src.entities.enemy_base import EnemyBase, base_positions, bases_for_alert
 from src.entities.factory import explorer_cap, explorer_count, fleet_capacity
 from src.entities.foundry import build_foundry
 from src.entities.power import PowerGrid
-from src.entities.projectile import Projectile
 from src.entities.resource_node import ScrapDeposit
 from src.entities.scavenger import ScavengerDrone
 from src.entities.scrap import ScrapItem
@@ -81,8 +80,6 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
             self.res.metal = C.STARTING_METAL_ACT2
         combat.FX.clear()
         map_rect = pygame.Rect(0, 0, self.map_w, self.map_h)
-        Projectile.world_rect = map_rect
-        ScavengerDrone.arena = map_rect
         self.map_rect = map_rect
         self.game_map = GameMap.arena(self.map_w, self.map_h, self.CC_POS, self.FOUNDRY_POS)
         self.camera = Camera(C.WINDOW_WIDTH, C.WINDOW_HEIGHT)
@@ -291,7 +288,7 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
                  "r": Vector2(a.right + 30, random.uniform(a.top, a.bottom)),
                  "t": Vector2(random.uniform(a.left, a.right), a.top - 30),
                  "b": Vector2(random.uniform(a.left, a.right), a.bottom + 30)}[side]
-        drone = ScavengerDrone(start, scrap.pos)
+        drone = ScavengerDrone(start, scrap.pos, arena=a)
         drone.on_death = self._on_scavenger_death
         drone.on_escape = self._on_scavenger_escape
         drone.on_sabotage = self._on_sabotage
@@ -1056,8 +1053,8 @@ class Act2State(DroneSelectionMixin, ConstructionMixin, State):
         w.drones.update(dt, w)
         self._check_aura()
         w.bombs.update(dt, w)                                # bombas de los Bombarderos en caída libre
-        w.bullets.update(dt)
-        w.enemy_bullets.update(dt)
+        w.bullets.update(dt, w.bounds)                  # las balas se pierden al salir del mapa
+        w.enemy_bullets.update(dt, w.bounds)
         w.shells.update(dt)
         w.scraps.update(dt, None)
         w.core_items.update(dt, None)
