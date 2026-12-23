@@ -1563,3 +1563,32 @@ def test_101_recogibles_tooltips_al_pasar_el_raton_piezas_de_aura_con(game):
     assert 1 <= len(combat.FX.floaters) <= 4
     combat.FX.clear()
     game.machine.transition(GameState.MENU)
+
+
+def test_108_terminal_tactico_el_reporte_no_pisa_otros_textos_ni_botones(game):
+    """Terminal Táctico con reporte de misión, historial largo y mensaje de compra: nada se pisa y todo cabe en 1280x720"""
+    game.machine.transition(GameState.MENU)
+    game.new_campaign()
+    r = game.resources
+    r.history += ["Op 4 Infiltración en Complejo Tecnológico (superada): +240 de botín · +3 núcleos y +120 de bonus."] * 3
+    game.report = ["Op 4 Infiltración en Complejo Tecnológico (superada): +999 de botín · +9 núcleos · +9 aleación y "
+                   "+999 de bonus.", "Reembolso del árbol anterior: +12 núcleos de plasma por mejoras retiradas.",
+                   "tercera línea que no se dibuja"]
+    game.machine.transition(GameState.ACT_2_BASE)
+    term = game.machine.active
+    term.upgrade_msg = "Falta aleación militar (9) para desbloquear una especialización de nombre muy largo."
+    game.machine.draw(game.screen)
+    texts = term.text_rects
+    assert len(texts["report"]) == 2 and len(texts["history"]) == 4
+    screen = pygame.Rect(0, 0, C.WINDOW_WIDTH, C.WINDOW_HEIGHT)
+    buttons = (list(term.op_rects.values()) + [term.proceed_rect] + list(term.node_rects.values())
+               + list(term.drone_rects.values()) + list(term.tech_rects.values()))
+    others = texts["upgrade_msg"] + texts["tech_header"]
+    for rect in texts["report"] + texts["history"] + others:
+        assert screen.contains(rect), rect
+    for rect in texts["report"] + texts["history"]:
+        assert rect.right <= 620, rect                                   # en la columna izquierda
+        assert rect.collidelist(buttons) == -1 and rect.collidelist(others) == -1, rect
+    rows = texts["history"] + texts["report"]                            # renglones apilados sin solaparse
+    assert all(a.bottom <= b.top for a, b in zip(rows, rows[1:]))
+    game.machine.transition(GameState.MENU)

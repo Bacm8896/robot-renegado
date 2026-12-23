@@ -303,7 +303,7 @@ class ConstructionMixin(BunkerMixin):
         opts = self._production_options(b) if b.building_type in ("fabrica", "bunker") else []
         free = self.energy_free()
         for key, name, desc, scrap, cores in b.route_options():
-            extra = U.TURRET_ROUTES[b.building_type][key].get("energy_extra", 0)
+            extra = b.route_energy_delta(key)                              # con la Red Eficiente aplicada
             unlocked = self.res.route_unlocked(b.building_type, key)         # Tech-Tree: se desbloquea en el Terminal
             if unlocked:
                 label, shown = f"Ruta {key}: {name}", desc
@@ -371,6 +371,8 @@ class ConstructionMixin(BunkerMixin):
             self.notify(f"{opt['label']}: desbloquéala en el Terminal Táctico (Base Central).", 3)
             return False
         scrap, cores, energy = opt["scrap"], opt["cores"], opt.get("energy", 0)
+        if kind == "route":
+            energy = b.route_energy_delta(key)                        # el consumo real de ahora, no el de la fila
         if not self.res.can_pay(scrap, cores):
             falta = "Núcleos de plasma" if self.res.metal >= scrap else "Chatarra"
             self.notify(f"{falta} insuficientes para la {opt['label']}.", 2)

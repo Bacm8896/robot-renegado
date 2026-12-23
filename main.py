@@ -124,10 +124,20 @@ class Game:
         self.new_campaign()
         state, kwargs = saves.apply_save(self.resources, data)
         target = GameState[state] if state in GameState.__members__ else self._infer_resume()
+        self._claim_legacy_refund(target, kwargs)
         if "next_state" in kwargs:
             kwargs["next_state"] = GameState[kwargs["next_state"]]
         self.machine.transition(target, **kwargs)
         return target
+
+    def _claim_legacy_refund(self, target, kwargs):
+        """Partidas guardadas con el árbol anterior: cobra una sola vez los Núcleos de los nodos que ya no existen, lo
+        anuncia en el reporte del Terminal y vuelve a guardar el perfil al momento, así el archivo ya no los debe."""
+        refund = self.resources.claim_core_refund()
+        if refund:
+            self.report = [f"Reembolso del árbol anterior: +{refund} núcleos de plasma por mejoras retiradas."]
+            self.autosave(target.name, **kwargs)
+        return refund
 
     def _infer_resume(self):
         """Partidas heredadas sin punto de reanudación: el último lugar seguro según el progreso."""

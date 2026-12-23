@@ -181,3 +181,64 @@ def test_029_borrar_partidas_guardadas_delete_save_profile_y(game):
     assert _sm13.list_profiles() == []
     _sm13.SAVE_DIR = SAVE_TMP
     game.machine.transition(GameState.MENU)
+
+
+def test_104_reembolso_del_arbol_anterior_se_cobra_una_sola_vez_al_continuar(game):
+    """Partida con nodos del árbol anterior: al Continuar se cobran sus Núcleos una vez, se avisa y el perfil lo recuerda"""
+    game.machine.transition(GameState.MENU)
+    game.new_campaign()
+    r = game.resources
+    r.campaign_run.player_name, r.campaign_run.named = "Veterano", True
+    r.cores, r.initial_done, r.vulcano_online = 10, True, True
+    data = _sm9.build_save(r, "ACT_2_BASE")
+    old_tree = ["disparador_automatico", "modulo_iman", "cadencia_extrema"]                    # árbol anterior
+    data["campaign_run"]["op_nodes"] = old_tree
+    data["resources"]["op_nodes"] = _sm9.encode(set(old_tree))           # se guardan en los dos bloques
+    path = _sm9.write(data)
+    assert os.path.dirname(path) == SAVE_TMP
+    assert game.continue_profile(path) is GameState.ACT_2_BASE
+    r = game.resources
+    assert r.cores == 10 + 6 and r.owns("gatillo_automatico") and r.campaign_run.legacy_core_refund == 0
+    assert "+6 núcleos" in game.report[0]                                 # aviso en el reporte del Terminal
+    game.machine.draw(game.screen)
+    term = game.machine.active
+    assert term.text_rects["report"] and "Reembolso" not in "".join(r.history)
+    saved = _json9.load(open(path, encoding="utf-8"))                     # el perfil ya no debe nada
+    run = _sm9.decode(saved["campaign_run"])
+    assert run["legacy_core_refund"] == 0 and sorted(run["op_nodes"]) == ["gatillo_automatico"]
+    res_saved = _sm9.decode(saved["resources"])
+    assert res_saved["cores"] == 16 and res_saved["op_nodes"] == {"gatillo_automatico"}
+    game.continue_profile(path)                                           # volver a entrar no paga otra vez
+    assert game.resources.cores == 16 and game.report == []
+    # aunque el autoguardado falle, nada se paga dos veces: en el disco siguen juntos los núcleos y lo que se debe
+    game.machine.transition(GameState.MENU)
+    _json9.dump(data, open(path, "w", encoding="utf-8"))
+    game.autosave = lambda *a, **k: None
+    game.continue_profile(path)
+    assert game.resources.cores == 16
+    del game.autosave
+    game.continue_profile(path)
+    assert game.resources.cores == 16 and game.resources.campaign_run.legacy_core_refund == 0
+    os.remove(path)
+    game.machine.transition(GameState.MENU)
+
+
+def test_105_migracion_con_un_operador_json_danado_no_se_detiene(game):
+    """migrate_legacy y list_profiles con un Operador.json dañado: la partida vieja se migra y el dañado se aparta"""
+    for broken in ("{roto", "[1, 2]"):                                   # JSON ilegible y JSON que no es un perfil
+        folder = tempfile.mkdtemp(prefix="rr_corrupto_")
+        with open(os.path.join(folder, "Operador.json"), "w", encoding="utf-8") as fh:
+            fh.write(broken)
+        _json9.dump({"campaign_run": {"completed_maps": ["map_1"]}, "resources": {"metal": 77, "initial_done": True}},
+                    open(os.path.join(folder, "partida_vieja.json"), "w", encoding="utf-8"))
+        assert _sm9.migrate_legacy(folder) == 1
+        assert os.path.isfile(os.path.join(folder, "Operador.json.corrupto"))     # el dañado no se pierde
+        assert os.path.isfile(os.path.join(folder, "partida_vieja.json.migrado"))
+        migrated = _sm9.read(os.path.join(folder, "Operador.json"))
+        assert migrated["player_name"] == "Operador" and migrated["resources"]["metal"] == 77
+        profs = _sm9.list_profiles(folder)
+        assert [p_["name"] for p_ in profs] == ["Operador"]
+    folder = tempfile.mkdtemp(prefix="rr_corrupto_")                      # sin partida vieja: el dañado no se toca
+    with open(os.path.join(folder, "Operador.json"), "w", encoding="utf-8") as fh:
+        fh.write("{roto")
+    assert _sm9.list_profiles(folder) == [] and os.path.isfile(os.path.join(folder, "Operador.json"))
