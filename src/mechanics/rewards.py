@@ -1,7 +1,7 @@
 """Rewards System (Prioridad 4): seguimiento de los desbloqueos permanentes que dan las bases enemigas destruidas.
 
 El tracker vive en el ResourceManager (`res.reward_tracker`), así que persiste entre mapas y se guarda en los checkpoints."""
-import pygame
+import time
 
 from src.config import UNITS as U
 
@@ -12,7 +12,7 @@ class RewardTracker:
         self.aura_parts_count = 0                     # 0-6
         self.player_upgrades_count = 0                # 0-6
         self.drone_upgrades = {"recon": False, "attack": False, "bomber": False, "trooper": False}
-        self.reward_history = []                      # [{"id", "name", "timestamp"}] en orden de obtención
+        self.reward_history = []                      # [{"id", "name", "timestamp" (ms)}] en orden de obtención
 
     def add_reward(self, reward_id):
         """Desbloquea un reward. False si ya lo tenías o el id no existe."""
@@ -20,7 +20,7 @@ class RewardTracker:
             return False
         reward = U.REWARD_DEFINITIONS[reward_id]
         self.unlocked_rewards.add(reward_id)
-        self.reward_history.append({"id": reward_id, "name": reward["name"], "timestamp": pygame.time.get_ticks()})
+        self.reward_history.append({"id": reward_id, "name": reward["name"], "timestamp": int(time.monotonic() * 1000)})
         if reward["type"] == "aura_part":
             self.aura_parts_count = min(6, self.aura_parts_count + 1)
         elif reward["type"] == "player_upgrade":

@@ -148,7 +148,7 @@ SELL_REFUND = U.SELL_REFUND
 STUN_TIME = 1.0
 STUN_SPEED_FACTOR = 0.3
 
-# --- Drones aliados (Viper, Magneto, Aegis): estadísticas en UNITS.DRONES -------------------
+# --- Drones aliados: los fabrica la Fábrica de Drones (UNITS.DRONE_TYPES; el dron AURA, en UNITS.DRONES) ---------
 
 # --- Acto 1: campaña por sub-actos ---------------------------------------------
 LEVEL_CELL = 40               # px por celda en los mapas de los sub-actos
