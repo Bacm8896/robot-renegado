@@ -1,4 +1,8 @@
-# Guía de pruebas en casa (Biblia 4.0)
+# Historial de pruebas en casa (versiones anteriores)
+
+> **Archivo histórico.** Son las notas de prueba de cada entrega tal como se escribieron. Mucho ya cambió (no hay
+> Generador, Extractor de Plasma ni escuadrón Viper/Magneto/Aegis; el árbol tiene 3 ramas; teclas y precios son
+> otros). La guía al día es [PRUEBAS_EN_CASA.md](../PRUEBAS_EN_CASA.md).
 
 ## Preparar
 1. `git pull origin main` y `pip install -r requirements.txt`.
