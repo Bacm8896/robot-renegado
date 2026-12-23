@@ -146,21 +146,33 @@ class Building(GameSprite):
 
     # --- mejoras del muro: Reforzado (nivel 2) y Electrificado (nivel 3) ---
     @staticmethod
+    def _scaled_energy(btype, energy, mult):
+        """Consumo `energy` con la Red Eficiente (`mult`) aplicada si es una torreta: redondeo al entero más cercano y
+        nunca menos de 1."""
+        if mult != 1.0 and btype in TURRETS and energy > 0:
+            return max(1, int(energy * mult + 0.5))
+        return energy
+
+    @staticmethod
     def energy_need(btype, mods=None):
         """Energía que pedirá una estructura NUEVA de `btype` (al colocarla y en su tarjeta), con la Red Eficiente de
         `mods` (los modificadores de la escena) aplicada."""
-        e = Building.STATS[btype]["energy"]
         mult = mods.turret_energy_mult if mods is not None else 1.0
-        if mult != 1.0 and btype in TURRETS and e > 0:
-            return max(1, int(e * mult + 0.5))
-        return e
+        return Building._scaled_energy(btype, Building.STATS[btype]["energy"], mult)
 
     def energy_draw(self):
         """Energía que pide a la red: su consumo, con la Red Eficiente (rama de Mando) aplicada a las torretas."""
-        mult = modifiers.of(self.world).turret_energy_mult
-        if mult != 1.0 and self.building_type in TURRETS and self.energy_cost > 0:
-            return max(1, int(self.energy_cost * mult + 0.5))
-        return self.energy_cost
+        return self._scaled_energy(self.building_type, self.energy_cost, modifiers.of(self.world).turret_energy_mult)
+
+    def route_energy_delta(self, key):
+        """Energía libre que hace falta para especializarse en la ruta `key`: lo que pedirá a la red después menos lo que
+        pide ahora, los dos con la Red Eficiente aplicada (la Tesla pide +15 sin ella y +12 con ella: 10 -> 22)."""
+        spec = U.TURRET_ROUTES.get(self.building_type, {}).get(key)
+        if spec is None:
+            return 0
+        after = self._scaled_energy(self.building_type, self.energy_cost + spec.get("energy_extra", 0),
+                                    modifiers.of(self.world).turret_energy_mult)
+        return after - self.energy_draw()
 
     def wall_upgrade(self):
         """Especificación de la siguiente mejora del muro (dict de UNITS.WALL_LEVELS) o None."""

@@ -17,6 +17,9 @@ TREE_COLORS = {"offensive": C.MAGENTA, "survival": C.CYAN, "command": (255, 190,
 NODE_W, NODE_H, NODE_STEP, NODE_TOP = 204, 52, 54, 244     # 3 ramas; la más larga (Supervivencia) tiene 6 filas
 TREE_BOTTOM = NODE_TOP + 5 * NODE_STEP + NODE_H              # 566: debajo, los drones de la Fábrica
 OPS_TOP, OPS_STEP, OPS_H = 244, 62, 58          # tablero de incursiones del Terminal: 5 tarjetas de operación
+HISTORY_LINES, LINE_STEP = 3, 20                # historial de operaciones bajo el tablero: las 3 últimas entradas
+REPORT_LINES, REPORT_STEP = 2, 18               # reporte de la última misión, debajo del historial (columna izquierda)
+LEFT_W = 560                                    # ancho de la columna izquierda (x 60-620): el árbol empieza en 640
 
 
 def tree_layout():
@@ -85,7 +88,8 @@ class InterludeState(State):
 
     def _draw_turret_tech(self, screen, mouse):
         hud, r = self.game.hud, self.game.resources
-        hud.text(screen, "ESPECIALIZACIONES DE TORRETA · se desbloquean aquí, se pagan en la base", (640, 664), "s", C.CYAN)
+        self.text_rects["tech_header"] = [hud.text(
+            screen, "ESPECIALIZACIONES DE TORRETA · se desbloquean aquí, se pagan en la base", (640, 664), "s", C.CYAN)]
         for key, rect in self.tech_rects.items():
             spec = U.TURRET_TECH[key]
             owned = key in r.unlocked_tech
@@ -236,6 +240,7 @@ class InterludeState(State):
 
     def draw(self, screen):
         hud, r = self.game.hud, self.game.resources
+        self.text_rects = {}          # rectángulo de cada texto de la columna de mensajes (para comprobar que no se pisan)
         screen.fill((4, 10, 12))
         for y in range(0, C.WINDOW_HEIGHT, 4):
             pygame.draw.line(screen, (6, 16, 18), (0, y), (C.WINDOW_WIDTH, y))
@@ -272,15 +277,22 @@ class InterludeState(State):
         self._draw_drone_upgrades(screen, mouse)
         self._draw_turret_tech(screen, mouse)
         if self.upgrade_msg:
-            hud.text(screen, clip(self.upgrade_msg, 70), (640, 640), "s", C.MAGENTA)
+            self.text_rects["upgrade_msg"] = [hud.text(screen, clip(self.upgrade_msg, 70), (640, 640), "s", C.MAGENTA)]
         elif not r.owns("gatillo_automatico"):
-            hud.text(screen, "Mejora: Gatillo Automático para fuego continuo", (640, 640), "s", C.CYAN)
+            self.text_rects["upgrade_msg"] = [hud.text(screen, "Mejora: Gatillo Automático para fuego continuo",
+                                                       (640, 640), "s", C.CYAN)]
         hist_y = self.proceed_rect.bottom + 8
-        hud.text(screen, "HISTORIAL DE OPERACIONES", (60, hist_y), "s", C.CYAN)
-        for i, entry in enumerate(r.history[-3:] or ["(sin registros)"]):              # las 3 últimas
-            hud.text(screen, clip("> " + entry, 70), (60, hist_y + 20 + i * 20), "s", C.WHITE)
-        for i, line in enumerate(self.game.report):
-            hud.text(screen, clip(line, 62), (640, 644 + i * 20), "s", C.MAGENTA)
+        hist = [hud.text(screen, "HISTORIAL DE OPERACIONES", (60, hist_y), "s", C.CYAN)]
+        for i, entry in enumerate(r.history[-HISTORY_LINES:] or ["(sin registros)"]):    # las 3 últimas
+            hist.append(hud.text(screen, fit_px(hud, "> " + entry, LEFT_W), (60, hist_y + LINE_STEP * (i + 1)), "s",
+                                 C.WHITE))
+        self.text_rects["history"] = hist
+        # reporte de la última misión: bajo el historial, en la columna izquierda (a la derecha pisaba el mensaje de
+        # compra, el título de las especializaciones y sus botones). Cabe entero en 720: 602 + 20 * 4 = 682, +18 = 700.
+        # Historial y reporte se recortan al ancho de la columna para no invadir los botones de la derecha.
+        report_y = hist_y + LINE_STEP * (HISTORY_LINES + 1)
+        self.text_rects["report"] = [hud.text(screen, fit_px(hud, line, LEFT_W), (60, report_y + i * REPORT_STEP), "s", C.MAGENTA)
+                                     for i, line in enumerate(self.game.report[:REPORT_LINES])]
         # tooltip de la mejora bajo el ratón (0,5 s de retardo)
         tt = self.game.tooltips
         hovered = next((n for n, rc in self.node_rects.items() if rc.collidepoint(mouse)), None)
