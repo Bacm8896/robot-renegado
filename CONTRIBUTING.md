@@ -14,12 +14,14 @@ Cuanto más concreto, mejor: en qué parte del juego estabas, qué esperabas y q
 ## 💻 Quieres programar algo
 
 1. Haz un *fork* del repositorio y crea una rama para tu cambio.
-2. Instala las dependencias: `pip install -r requirements.txt`.
+2. Instala las dependencias: `pip install -r requirements.txt -r requirements-dev.txt` (la segunda trae pytest).
 3. Antes de enviar, comprueba que todo sigue en verde:
    ```
-   python smoke_test.py          # debe terminar en OK
+   pytest                        # todas las pruebas de tests/ en verde (passed)
    python src/verify_balance.py  # debe decir OK
    ```
+   `python smoke_test.py` lanza las mismas pruebas y termina en OK. Para una sola parte: `pytest tests/test_ui.py`.
+   Cada prueba empieza con el mismo azar (`RR_TEST_SEED`, 4 por defecto): unas pocas dependen de él.
 4. Abre un *pull request* explicando qué cambia y por qué.
 
 Para cambios grandes (mecánicas nuevas, reestructurar código) abre antes un *issue* para comentarlo.
