@@ -8,7 +8,7 @@ from src.config import UNITS as U
 from src.core.audio_manager import audio
 from src.entities import GameSprite
 from src.entities.projectile import Projectile
-from src.mechanics import combat
+from src.mechanics import combat, modifiers
 from src.ui import structure_art as art
 from src.ui.combat_feedback import health_bar
 
@@ -150,17 +150,20 @@ class Building(GameSprite):
 
     # --- mejoras del muro: Reforzado (nivel 2) y Electrificado (nivel 3) ---
     @staticmethod
-    def energy_need(btype):
-        """Energía que pedirá una estructura NUEVA de `btype` (al colocarla y en su tarjeta), con la Red Eficiente aplicada."""
+    def energy_need(btype, mods=None):
+        """Energía que pedirá una estructura NUEVA de `btype` (al colocarla y en su tarjeta), con la Red Eficiente de
+        `mods` (los modificadores de la escena) aplicada."""
         e = Building.STATS[btype]["energy"]
-        if Building.energy_mult != 1.0 and btype in TURRETS and e > 0:
-            return max(1, int(e * Building.energy_mult + 0.5))
+        mult = mods.turret_energy_mult if mods is not None else 1.0
+        if mult != 1.0 and btype in TURRETS and e > 0:
+            return max(1, int(e * mult + 0.5))
         return e
 
     def energy_draw(self):
         """Energía que pide a la red: su consumo, con la Red Eficiente (rama de Mando) aplicada a las torretas."""
-        if Building.energy_mult != 1.0 and self.building_type in TURRETS and self.energy_cost > 0:
-            return max(1, int(self.energy_cost * Building.energy_mult + 0.5))
+        mult = modifiers.of(self.world).turret_energy_mult
+        if mult != 1.0 and self.building_type in TURRETS and self.energy_cost > 0:
+            return max(1, int(self.energy_cost * mult + 0.5))
         return self.energy_cost
 
     def wall_upgrade(self):
@@ -429,7 +432,7 @@ class Building(GameSprite):
     @property
     def hit_damage(self):
         """Daño real de cada impacto: el de la torreta más el bonus del mapa (premio «Munición incendiaria») y el de AURA."""
-        return self.damage * (1 + Building.damage_boost + Building.aura_boost + Building.command_boost)
+        return self.damage * modifiers.of(self.world).turret_damage_mult
 
     def _tesla_arc(self, primary, cands):
         """Arco que salta entre `jumps` enemigos cercanos: daño a cada uno y aturdimiento (-40% movimiento 0.3 s)."""

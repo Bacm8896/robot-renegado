@@ -1053,10 +1053,10 @@ def test_038_op_4_persistente_drones_vivos_en_la_base_central_ariete(game):
     _ac.refresh_drones([_dra])
     assert _dra.speed == _spd0
     r21.chassis_installed = 5                                                 # el resto del bloque sigue con 5/6
-    _ac.apply(r21)
+    _ac.apply(r21, mods=a21.world.mods)
     _tw = next((b_ for b_ in a21.world.structures if getattr(b_, "damage", 0)), None)
     if _tw is not None:
-        assert abs(_tw.hit_damage - _tw.damage * (1 + _Bld.damage_boost + 0.10)) < 1e-9
+        assert abs(_tw.hit_damage - _tw.damage * (1 + a21.world.mods.reward_turret_damage + 0.10)) < 1e-9
     # 1/6: aviso de la próxima oleada, una sola vez
     a21.aura_warned = set()
     a21.wave.phase, a21.wave.timer = "break", U.AURA_CHASSIS["warn_lead"] - 2
@@ -1468,7 +1468,7 @@ def test_084_prioridad_3_b_mapas_de_campana_menu_bases_escalables_y(game):
     a2.offer_boons(["municion", "botin", "red"])
     game.machine.draw(game.screen)
     game.machine.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=a2.boon_rects[0].center))
-    assert a2.boon_offer is None and Building.damage_boost == 0.25                    # clic en la tarjeta: Munición
+    assert a2.boon_offer is None and a2.world.mods.reward_turret_damage == 0.25     # clic en la tarjeta: Munición
     a2.offer_boons(["escuadron", "botin", "red"])
     m_bn = r_.metal
     assert a2.take_boon(0) == "escuadron" and r_.metal == m_bn + 2 * U.DRONE_TYPES["attack"]["cost"]   # sin Fábrica: su valor
