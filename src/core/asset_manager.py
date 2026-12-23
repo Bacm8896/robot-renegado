@@ -48,6 +48,11 @@ def scale_keep_aspect(surface, box):
     return pygame.transform.smoothscale(surface, size)
 
 
+def _norm(rel):
+    """Ruta relativa con barras `/`: la misma clave en Windows y en Linux para la caché de imágenes y de escalados."""
+    return str(rel).replace("\\", "/")
+
+
 class AssetManager:
     def __init__(self, root=None):
         self.root = Path(root) if root is not None else IMAGES_ROOT
@@ -76,7 +81,7 @@ class AssetManager:
 
     def load(self, rel):
         """Carga la imagen una sola vez (`convert_alpha`). Devuelve None si falta o no se puede leer."""
-        rel = str(rel).replace("\\", "/")
+        rel = _norm(rel)
         if rel in self._images:
             return self._images[rel]
         image = None
@@ -104,7 +109,7 @@ class AssetManager:
     # --- escalado con caché ---
     def scaled(self, rel, size, fallback=None):
         """Imagen escalada exactamente a `size`."""
-        key = (str(rel), tuple(size), "exact")
+        key = (_norm(rel), tuple(size), "exact")      # "a\\b.png" y "a/b.png" son la misma imagen
         if key not in self._scaled:
             image = self.load(rel)
             if image is None:
@@ -114,7 +119,7 @@ class AssetManager:
 
     def fitted(self, rel, box, fallback=None):
         """Imagen escalada para caber en `box` conservando la proporción."""
-        key = (str(rel), tuple(box), "fit")
+        key = (_norm(rel), tuple(box), "fit")
         if key not in self._scaled:
             image = self.load(rel)
             if image is None:

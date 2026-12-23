@@ -141,3 +141,28 @@ def test_118_una_sola_fuente_monoespaciada_con_respaldo(game):
     assert fonts.MONO_FONTS.split(",")[0] == "consolas" and "dejavusansmono" in fonts.MONO_FONTS
     assert fonts.mono(15) is fonts.mono(15) and game.hud.fonts["s"] is fonts.mono(15)
     assert fonts.mono(22).render("FUNDICIÓN", True, (255, 255, 255)).get_width() > 0
+
+
+def test_119_claves_de_escalado_iguales_con_cualquier_barra(tmp_path):
+    """scaled() y fitted() usan la misma clave con \\ o /: la imagen no se escala dos veces"""
+    from src.core.asset_manager import AssetManager
+    (tmp_path / "ui").mkdir()
+    pygame.image.save(pygame.Surface((8, 8)), str(tmp_path / "ui" / "x.png"))
+    am = AssetManager(tmp_path)
+    a = am.scaled("ui\\x.png", (4, 4))
+    assert am.scaled("ui/x.png", (4, 4)) is a and len(am._scaled) == 1
+    assert am.fitted("ui\\x.png", (4, 4)) is am.fitted("ui/x.png", (4, 4)) and len(am._scaled) == 2
+
+
+def test_120_restaurar_la_base_no_cambia_la_lista_guardada(game):
+    """restore_base convierte el Generador retirado en Pilón al construir, sin reescribir res.base_layout"""
+    from src.entities.power import PowerPylon
+    from src.mechanics.base_layout import restore_base
+    a2 = new_act2(game)
+    pos = (a2.CC_POS.x + 160, a2.CC_POS.y)
+    game.resources.base_layout = [{"type": "generator", "pos": pos, "hp": 50, "level": 1}]
+    before = [dict(e) for e in game.resources.base_layout]
+    pylons = sum(isinstance(b, PowerPylon) for b in a2.world.structures)
+    restore_base(a2, game.resources)
+    assert game.resources.base_layout == before                       # la lista no se tocó al iterarla
+    assert sum(isinstance(b, PowerPylon) for b in a2.world.structures) == pylons + 1   # pero se construyó como Pilón

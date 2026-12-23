@@ -39,14 +39,14 @@ def restore_base(scene, res):
         scene.core.hp = min(scene.core.max_hp, res.base_core_hp)
     for entry in res.base_layout:
         pos, deposit = Vector2(entry["pos"]), None
-        entry["type"] = LEGACY_STRUCTURES.get(entry["type"], entry["type"])    # Generador retirado -> Pilón
-        if entry["type"] not in Building.STATS:               # partidas de versiones anteriores (Baluarte, Tesla, Lanzallamas)
+        kind = LEGACY_STRUCTURES.get(entry["type"], entry["type"])   # Generador retirado -> Pilón (sin tocar el guardado)
+        if kind not in Building.STATS:                         # partidas de versiones anteriores (Baluarte, Tesla, Lanzallamas)
             continue
-        if entry["type"] == "extractor":
+        if kind == "extractor":
             deposit = scene._deposit_at(pos)
             if deposit is None:
                 continue
-        b = create_building(entry["type"], pos, scene.world.mods, deposit=deposit)
+        b = create_building(kind, pos, scene.world.mods, deposit=deposit)
         if entry.get("route"):
             b.choose_route(entry["route"])                 # dual-build: la ruta A/B elegida (sin volver a cobrar)
         for level in range(2, entry.get("level", 1) + 1):    # muro Reforzado / Electrificado (sin volver a cobrar)
