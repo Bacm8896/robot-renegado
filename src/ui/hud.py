@@ -6,7 +6,7 @@ from pygame.math import Vector2
 import config as C
 from src.config import UNITS as U
 from src.entities.building import Building
-from src.ui import fade
+from src.ui import fade, surface_cache
 from src.ui.combat_feedback import ALERTS, DamageVignette, WaveBanner, _now
 
 
@@ -149,9 +149,7 @@ class HUD:
             self.text(surface, label, rect.center, "s", C.WHITE, center=True)
 
     def panel(self, surface, rect, border=C.CYAN):
-        s = pygame.Surface(rect.size, pygame.SRCALPHA)
-        s.fill((*C.PANEL_COLOR, 205))
-        surface.blit(s, rect)
+        surface.blit(surface_cache.filled(rect.size, (*C.PANEL_COLOR, 205)), rect)   # fondo del panel: uno por tamaño
         pygame.draw.rect(surface, border, rect, 1)
 
     def dialogue(self, surface, box):
@@ -640,11 +638,15 @@ class HUD:
         if not banner:
             return
         k = max(0.0, min(1.0, banner["timer"] / 1.0, (banner["total"] - banner["timer"]) / 0.3))
-        surf = pygame.Surface((860, 96), pygame.SRCALPHA)
-        pygame.draw.rect(surf, (24, 4, 4, 225), surf.get_rect())
-        pygame.draw.rect(surf, banner["color"], surf.get_rect(), 3)
-        self.text(surf, banner["title"], (430, 28), "l", banner["color"], center=True)
-        self.text(surf, banner["sub"], (430, 66), "s", C.WHITE, center=True)
+
+        def build():                                       # el banner no cambia mientras se ve: se dibuja una vez
+            surf = pygame.Surface((860, 96), pygame.SRCALPHA)
+            pygame.draw.rect(surf, (24, 4, 4, 225), surf.get_rect())
+            pygame.draw.rect(surf, banner["color"], surf.get_rect(), 3)
+            self.text(surf, banner["title"], (430, 28), "l", banner["color"], center=True)
+            self.text(surf, banner["sub"], (430, 66), "s", C.WHITE, center=True)
+            return surf
+        surf = surface_cache.cached(("siege_banner", banner["title"], banner["sub"], tuple(banner["color"])), build)
         surf.set_alpha(int(255 * k))
         surface.blit(surf, (C.WINDOW_WIDTH // 2 - 430, 150))
 

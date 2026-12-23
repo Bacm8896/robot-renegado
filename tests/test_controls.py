@@ -116,3 +116,20 @@ def test_116_n_salta_el_respiro_solo_en_los_mapas_de_campana():
     wm.plan = [("small", 1.0, ["drone"])]
     wm.skip_prep()
     assert wm.timer == 0.0                                           # mapa de campaña: el jugador decide su ritmo
+
+
+def test_117_superficies_fijas_se_crean_una_vez_y_se_ven_igual(game):
+    """Los fondos de panel y los carteles fijos salen de la caché y se dibujan igual que la primera vez"""
+    import config as C
+    from src.ui import surface_cache
+    surface_cache.clear()
+    assert surface_cache.filled((300, 52), (1, 2, 3, 205)) is surface_cache.filled((300, 52), (1, 2, 3, 205))
+    screen, hud = game.screen, game.hud
+    shots = []
+    for _ in range(2):
+        screen.fill((40, 60, 80))
+        hud.panel(screen, pygame.Rect(100, 100, 300, 52), C.YELLOW)
+        hud.siege_banner(screen, {"timer": 1.5, "total": 3.0, "color": C.RED, "title": "NIVEL 2", "sub": "Crece"})
+        shots.append(pygame.image.tostring(screen, "RGBA"))
+    assert shots[0] == shots[1]
+    assert len(surface_cache._cache) <= surface_cache.MAX_ITEMS
