@@ -99,3 +99,20 @@ def test_115_f11_sin_ventana_no_rompe_la_pantalla(game):
     assert game.machine.current_state is state and game.fullscreen is False
     assert "no disponible" in game.notice_text
     game.draw_notice(game.screen)                                    # el aviso se dibuja sin errores
+
+
+def test_116_n_salta_el_respiro_solo_en_los_mapas_de_campana():
+    """N salta la preparación siempre; el respiro entre oleadas solo en los mapas de campaña, no en el Acto 2 clásico"""
+    import config as C
+    from src.mechanics.wave import WaveManager
+    from src.entities import WorldRefs
+    wm = WaveManager(WorldRefs(), 1, (0, 0), lambda e: None, pygame.Rect(1600, 330, 130, 540))
+    assert wm.phase == "prep"
+    wm.skip_prep()
+    assert wm.timer == 0.0                                           # la preparación se salta siempre
+    wm.phase, wm.timer = "break", C.BREAK_TIME
+    wm.skip_prep()
+    assert wm.timer == C.BREAK_TIME                                  # clásico: el respiro de 12 s se respeta
+    wm.plan = [("small", 1.0, ["drone"])]
+    wm.skip_prep()
+    assert wm.timer == 0.0                                           # mapa de campaña: el jugador decide su ritmo
